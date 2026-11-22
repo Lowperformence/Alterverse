@@ -470,23 +470,47 @@ namespace Alterverse.UI
                 else _ = edgegap.BeginSearchAsync();
             }
 
-            string autoText = edgegapSearching ? "STARTS WHEN READY" : "4v4 ONLINE";
-            theme.StatusBadge(new Rect(startX, actionY + 11f, 220f, 34f),
-                autoText, edgegapSearching ? FrontEndTheme.Positive : FrontEndTheme.Zero);
+            bool canAiFill = edgegapSearching && !matchFound && edgegap != null && edgegap.CanDeployImmediateAiFill;
+            float searchSeconds = edgegap != null ? edgegap.SearchElapsedSeconds : 0f;
+            int totalSec = Mathf.FloorToInt(searchSeconds);
+            string elapsedClock = $"{totalSec / 60:00}:{totalSec % 60:00}";
+
+            if (canAiFill)
+            {
+                if (theme.Action(new Rect(startX, actionY, 226f, 56f), "DEPLOY NOW (AI FILL)", true,
+                    enabled: !online.Busy))
+                    MainMenuController.LaunchImmediateTacticalAiMatch();
+            }
+            else
+            {
+                string autoText = matchFound
+                    ? "SERVER LOCKED"
+                    : edgegapSearching
+                        ? $"QUEUE  •  {elapsedClock}"
+                        : "4v4 ONLINE";
+                theme.StatusBadge(new Rect(startX, actionY + 11f, 220f, 34f),
+                    autoText, edgegapSearching ? FrontEndTheme.Positive : FrontEndTheme.Zero);
+            }
 
             string partyState = online.HasHeroConflict
                 ? "CHOOSE DIFFERENT HEROES"
                 : matchFound
                     ? "CONNECTING TO GAME SERVER"
-                    : edgegapSearching
-                        ? "FINDING OPPONENTS"
-                        : online.AllPresentPlayersReady
-                            ? "ALL FRIENDS READY  •  START MATCHMAKING"
-                            : "MATCH LOBBY  •  READY UP";
+                    : canAiFill
+                        ? $"SEARCHING ({elapsedClock})  •  INSTANT AI SQUAD READY"
+                        : edgegapSearching
+                            ? $"FINDING OPPONENTS  •  {elapsedClock}"
+                            : online.AllPresentPlayersReady
+                                ? "ALL FRIENDS READY  •  START MATCHMAKING"
+                                : "MATCH LOBBY  •  READY UP";
             theme.Label(new Rect(left + 26f, 502f, width - 530f, 28f), partyState, theme.Heading);
-            theme.Label(new Rect(left + 26f, 532f, width - 530f, 22f),
-                $"PARTY {online.PartyPlayerCount}/{online.PartyCapacity}  •  TWO TEAMS OF FOUR  •  HOT ZONE",
-                theme.Small, true);
+            string subLine = canAiFill
+                ? "PRESS 'DEPLOY NOW (AI FILL)' TO LAUNCH IMMEDIATELY VIA R35 DROPSHIP WITH AI SQUADS"
+                : edgegapSearching && !matchFound
+                    ? $"PARTY {online.PartyPlayerCount}/{online.PartyCapacity}  •  INSTANT AI FILL UNLOCKS IN {Mathf.CeilToInt(Mathf.Max(1f, EdgegapOnlineFlow.TacticalAiFillThresholdSeconds - searchSeconds))}S"
+                    : $"PARTY {online.PartyPlayerCount}/{online.PartyCapacity}  •  TWO TEAMS OF FOUR  •  HOT ZONE";
+            theme.FitLabel(new Rect(left + 26f, 532f, width - 530f, 22f),
+                subLine, theme.Small, true);
             theme.FitLabel(new Rect(left + 26f, 556f, width - 530f, 20f),
                 edgegap != null ? edgegap.Status : "CONNECTING TO MATCHMAKING...", theme.Small, true);
 

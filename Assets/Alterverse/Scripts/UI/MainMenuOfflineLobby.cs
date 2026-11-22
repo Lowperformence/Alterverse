@@ -14,6 +14,42 @@ namespace Alterverse.UI
         private const float OfflinePortraitWaitLimit = 8f;
         public static void SelectLobbyHero(HeroId hero)
         {PlayerHeroSelection.Select(hero);if(instance!=null)instance.selectedHero=(int)hero;}
+
+        public static void LaunchImmediateTacticalAiMatch()
+        {
+            if (instance != null)
+                _ = instance.BeginTacticalAiFillMatchAsync();
+        }
+
+        private async System.Threading.Tasks.Task BeginTacticalAiFillMatchAsync()
+        {
+            if (choosingMatchMode || launching) return;
+            HeroId hero = OnlinePartyService.Instance != null && OnlinePartyService.Instance.InParty
+                ? OnlinePartyService.Instance.LocalHero
+                : (HeroId)selectedHero;
+            if (!HeroUnlockInventory.Owned(hero))
+                hero = HeroId.Aegis;
+            SelectLobbyHero(hero);
+            OfflineLobbyRoster.Begin(hero);
+            choosingMatchMode = true;
+            try
+            {
+                if (EdgegapOnlineFlow.Instance != null)
+                    await EdgegapOnlineFlow.Instance.LeavePartyAsync();
+                else if (OnlinePartyService.Instance != null && OnlinePartyService.Instance.InParty)
+                    await OnlinePartyService.Instance.LeavePartyAsync();
+                if (CoopLobbyService.Instance != null && CoopLobbyService.Instance.InLobby)
+                    await CoopLobbyService.Instance.LeaveLobbyAsync();
+                OnlinePartyOverlay.Hide();
+                CoopAuthority.EndMatch();
+                BeginLaunch();
+            }
+            finally
+            {
+                choosingMatchMode = false;
+            }
+        }
+
         private void OpenOfflineLobby()
         {
             OfflineLobbyRoster.Begin((HeroId)selectedHero);

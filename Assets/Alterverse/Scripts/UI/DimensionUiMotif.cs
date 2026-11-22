@@ -1018,5 +1018,30 @@ namespace Alterverse.UI
 
             GUI.color = old;
         }
+
+        public static void DrawAngledPanel(Rect r, Texture2D pixel, Color fill, Color border, float cut = 12f, float borderThickness = 1f)
+        {
+            if (pixel == null || r.width <= 0f || r.height <= 0f) return;
+            Color old = GUI.color;
+            GUI.color = fill;
+            GUI.DrawTexture(r, pixel);
+            DrawFuiModuleFrame(r, pixel, border, Mathf.Min(184f, r.width * .45f));
+            GUI.color = old;
+        }
+
+        public static void DrawScanlines(Rect r, Texture2D pixel, Color tint, float spacing = 5f)
+        {
+            if (pixel == null || r.width <= 0f || r.height <= 0f || spacing < 2f) return;
+            Color old = GUI.color;
+            GUI.color = tint;
+            for (float y = r.y; y < r.yMax; y += spacing)
+                GUI.DrawTexture(new Rect(r.x, y, r.width, 1f), pixel);
+            GUI.color = old;
+        }
+
+        public static void DrawCornerBrackets(Rect r, Texture2D pixel, Color accent, float size = 14f, float thickness = 2f)
+        {
+            DrawCornerCuts(r, pixel, accent);
+        }
     }
 }

@@ -24,6 +24,7 @@ namespace Alterverse.Multiplayer
         private const float FriendJoinTimeoutSeconds = 20f;
         // Server allows 60s for assigned humans and 20s for plan acknowledgements.
         private const float MatchStartTimeoutSeconds = 95f;
+        public const float TacticalAiFillThresholdSeconds = 15f;
 
         public static EdgegapOnlineFlow Instance { get; private set; }
 
@@ -41,6 +42,7 @@ namespace Alterverse.Multiplayer
         private int expectedPartyPlayers;
         private string expectedRoster = "";
         private float nextGroupBroadcast;
+        private float searchStartedAt;
         private string activeGroupId = "";
         private string status = "EDGEGAP ONLINE READY";
         private string lastError = "";
@@ -49,6 +51,8 @@ namespace Alterverse.Multiplayer
         public bool Busy => busy || joiningGroup || cleanupRunning;
         public bool CanCancelSearch => !cleanupRunning && (searching || busy || joiningGroup || EdgegapMatchmakerClient.Instance?.HasMembership == true);
         public bool IsSearching => searching;
+        public float SearchElapsedSeconds => searching && searchStartedAt > 0f ? Mathf.Max(0f, Time.unscaledTime - searchStartedAt) : 0f;
+        public bool CanDeployImmediateAiFill => searching && !cleanupRunning && SearchElapsedSeconds >= TacticalAiFillThresholdSeconds && EdgegapMatchmakerClient.Instance?.HasAssignment != true;
         public string Status
         {
             get
@@ -175,7 +179,8 @@ namespace Alterverse.Multiplayer
 
             int generation = ++searchGeneration;
             searchOwner = true; expectedPartyPlayers = online.PlayerCount; expectedRoster = online.ReadyRosterKey;
-            busy = true; searching = true;
+            busy = true; searching = true; searchStartedAt = Time.unscaledTime;
+            bool soloParty = expectedPartyPlayers <= 1;
             bool started = false;
             try
             {
@@ -187,29 +192,35 @@ namespace Alterverse.Multiplayer
                 if (generation != searchGeneration) return false;
                 if (!await online.SetMatchmakingLockedAsync(true)) return Fail("COULD NOT LOCK FRIEND PARTY");
                 if (generation != searchGeneration) return false;
-                if (!await edgegap.CreateGroupAsync(false))
+                if (!await edgegap.CreateGroupAsync(soloParty))
                     return generation == searchGeneration && Fail(edgegap.LastError);
                 if (generation != searchGeneration) return false;
                 if (!PartyUnchanged(online))
                     return Fail("FRIEND PARTY CHANGED DURING MATCHMAKING");
                 activeGroupId = edgegap.GroupId;
                 if (string.IsNullOrWhiteSpace(activeGroupId)) return Fail("EDGEGAP DID NOT RETURN A GROUP ID");
-                if (!await online.PublishMatchmakingGroupAsync(activeGroupId)) return Fail("COULD NOT SHARE MATCHMAKING GROUP");
-                if (generation != searchGeneration) return false;
-                nextGroupBroadcast = 0f;
-                SetStatus("FRIENDS JOINING EDGEGAP GROUP");
-                NetworkManager manager = NetworkManager.Singleton;
-                if (manager != null && manager.IsHost) BroadcastGroup(manager);
-                if (!await WaitForGuestJoinAcksAsync(Mathf.Max(0, expectedPartyPlayers - 1), FriendJoinTimeoutSeconds, generation))
-                    return generation == searchGeneration && Fail("NOT ALL FRIENDS JOINED EDGEGAP MATCHMAKING");
-                if (generation != searchGeneration) return false;
-                if (!PartyUnchanged(online))
-                    return Fail("FRIEND PARTY CHANGED DURING MATCHMAKING");
-                SetStatus("STARTING EDGEGAP MATCHMAKING");
-                if (!await edgegap.SetReadyAsync(true)) return generation == searchGeneration && Fail(edgegap.LastError);
-                if (generation != searchGeneration) return false;
+                if (!soloParty)
+                {
+                    if (!await online.PublishMatchmakingGroupAsync(activeGroupId)) return Fail("COULD NOT SHARE MATCHMAKING GROUP");
+                    if (generation != searchGeneration) return false;
+                    nextGroupBroadcast = 0f;
+                    SetStatus("FRIENDS JOINING EDGEGAP GROUP");
+                    NetworkManager manager = NetworkManager.Singleton;
+                    if (manager != null && manager.IsHost) BroadcastGroup(manager);
+                    if (!await WaitForGuestJoinAcksAsync(Mathf.Max(0, expectedPartyPlayers - 1), FriendJoinTimeoutSeconds, generation))
+                        return generation == searchGeneration && Fail("NOT ALL FRIENDS JOINED EDGEGAP MATCHMAKING");
+                    if (generation != searchGeneration) return false;
+                    if (!PartyUnchanged(online))
+                        return Fail("FRIEND PARTY CHANGED DURING MATCHMAKING");
+                }
+                if (!soloParty || !edgegap.IsMemberReady)
+                {
+                    SetStatus("STARTING EDGEGAP MATCHMAKING");
+                    if (!await edgegap.SetReadyAsync(true)) return generation == searchGeneration && Fail(edgegap.LastError);
+                    if (generation != searchGeneration) return false;
+                }
                 started = true;
-                SetStatus("EDGEGAP SEARCH ACTIVE • PARTY STAYS TOGETHER");
+                SetStatus(soloParty ? "EDGEGAP SEARCH ACTIVE • SCANNING FOR LIVE PLAYERS" : "EDGEGAP SEARCH ACTIVE • PARTY STAYS TOGETHER");
                 _ = PollAssignmentAndConnectAsync(generation);
                 return true;
             }
@@ -298,6 +309,7 @@ namespace Alterverse.Multiplayer
             flow.polling = false;
             flow.joiningGroup = false;
             flow.searchOwner = false;
+            flow.searchStartedAt = 0f;
             flow.expectedPartyPlayers = 0;
             flow.expectedRoster = "";
             flow.activeGroupId = "";
@@ -435,7 +447,7 @@ namespace Alterverse.Multiplayer
                 if (!await OnlinePartyService.Instance.AcknowledgeMatchmakingGroupAsync(groupId))
                     return Fail("COULD NOT CONFIRM FRIEND GROUP JOIN");
                 if (generation != searchGeneration) return false;
-                searching = true; started = true;
+                searching = true; started = true; searchStartedAt = Time.unscaledTime;
                 SetStatus("EDGEGAP GROUP JOINED • WAITING FOR LEADER");
                 SendJoinAck();
                 _ = PollAssignmentAndConnectAsync(generation);
@@ -557,6 +569,7 @@ namespace Alterverse.Multiplayer
             polling = false;
             joiningGroup = false;
             searchOwner = false;
+            searchStartedAt = 0f;
             expectedPartyPlayers = 0;
             expectedRoster = "";
             activeGroupId = "";

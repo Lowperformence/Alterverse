@@ -415,11 +415,9 @@ private void DrawFinaleOverlay(float width,float height)
     float bannerH=104f;
     Rect banner=new Rect((width-bannerW)*.5f,16f,bannerW,bannerH);
     Texture2D px=FrontEndTheme.Pixel;
-    DimensionUiMotif.DrawAngledPanel(banner,px,new Color(.02f,.05f,.09f,.86f),
-        new Color(bannerAccent.r,bannerAccent.g,bannerAccent.b,.78f),14f,1.6f);
-    DimensionUiMotif.DrawScanlines(new Rect(banner.x+4f,banner.y+4f,banner.width-8f,banner.height-8f),px,
-        new Color(bannerAccent.r,bannerAccent.g,bannerAccent.b,.04f),5f);
-    DimensionUiMotif.DrawCornerBrackets(banner,px,winAccent,16f,2f);
+    boardTheme.Panel(banner);
+    DimensionUiMotif.DrawFuiModuleFrame(banner,px,bannerAccent,184f);
+    DimensionUiMotif.DrawCornerCuts(banner,px,winAccent);
 
     bool detonated=elapsed>=.78f;
     finaleTagStyle.normal.textColor=winAccent;

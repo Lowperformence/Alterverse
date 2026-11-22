@@ -20,7 +20,7 @@ namespace Alterverse.Multiplayer
         public const string TokenResourcePath = "LocalSecrets/edgegap_matchmaker_token";
 
         private const int RequestTimeoutSeconds = 15;
-        private const int PollIntervalMilliseconds = 3000;
+        private const int PollIntervalMilliseconds = 1500;
         private const int MaxRequestAttempts = 3;
         private const int DedicatedConnectionTimeoutSeconds = 65;
 
@@ -36,6 +36,7 @@ namespace Alterverse.Multiplayer
         public string LastError { get; private set; } = "";
         public string AssignedHost { get; private set; } = "";
         public ushort AssignedPort { get; private set; }
+        public bool IsMemberReady { get; private set; }
         public bool HasAssignment => !string.IsNullOrWhiteSpace(AssignedHost) && AssignedPort > 0;
         public bool HasMembership => !string.IsNullOrWhiteSpace(GroupId) && !string.IsNullOrWhiteSpace(MemberId);
         public bool IsConfigured => !string.IsNullOrWhiteSpace(ResolveAuthToken());
@@ -81,6 +82,7 @@ namespace Alterverse.Multiplayer
             MatchId = "";
             AssignedHost = "";
             AssignedPort = 0;
+            IsMemberReady = false;
             LastError = "";
             SetStatus("IDLE");
         }
@@ -410,6 +412,7 @@ namespace Alterverse.Multiplayer
             if (!string.IsNullOrWhiteSpace(response.ticket_id)) TicketId = response.ticket_id;
             if (!string.IsNullOrWhiteSpace(response.team_id)) TeamId = response.team_id;
             if (!string.IsNullOrWhiteSpace(response.match_id)) MatchId = response.match_id;
+            IsMemberReady = response.is_ready;
 
             Assignment assignment = response.assignment;
             if (assignment != null)
