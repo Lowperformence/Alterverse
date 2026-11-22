@@ -91,7 +91,8 @@ namespace Alterverse.UI
         {
             layout=new CombatHudLayout(Screen.safeArea);
             if(previousSafe!=layout.Safe){previousSafe=layout.Safe;ResetInput();}
-            if(layout.Safe.width<=0||layout.Safe.height<=0||Time.timeScale<=0||health==null||health.IsDead||!focused||suspended){buttonView?.SetVisible(false);ResetInput();return;}
+            bool matchEnded=Alterverse.Match.MatchScoreboard.Instance!=null&&Alterverse.Match.MatchScoreboard.Instance.IsMatchEnded;
+            if(matchEnded||layout.Safe.width<=0||layout.Safe.height<=0||Time.timeScale<=0||health==null||health.IsDead||!focused||suspended){buttonView?.SetVisible(false);ResetInput();return;}
             float hp=health.Normalized;
             if(hp<previousHp)damageHold=Time.unscaledTime+.25f;previousHp=hp;
             if(hp>damageTrail)damageTrail=hp;
@@ -112,7 +113,8 @@ namespace Alterverse.UI
         }
         private void LateUpdate()
         {
-            bool visible=layout.Safe.width>0&&layout.Safe.height>0&&Time.timeScale>0&&health!=null&&!health.IsDead&&focused&&!suspended;
+            bool matchEnded=Alterverse.Match.MatchScoreboard.Instance!=null&&Alterverse.Match.MatchScoreboard.Instance.IsMatchEnded;
+            bool visible=!matchEnded&&layout.Safe.width>0&&layout.Safe.height>0&&Time.timeScale>0&&health!=null&&!health.IsDead&&focused&&!suspended;
             buttonView?.SetVisible(visible);
             if(!visible||buttonView==null)return;
             buttonView.Layout(layout);
@@ -266,6 +268,7 @@ namespace Alterverse.UI
         }
         private void OnGUI()
         {
+            if(Alterverse.Match.MatchScoreboard.Instance!=null&&Alterverse.Match.MatchScoreboard.Instance.IsMatchEnded)return;
             if(layout.Safe.width<=0||layout.Safe.height<=0||Time.timeScale<=0||health==null||health.IsDead||!focused||suspended)return;
             layout=new CombatHudLayout(Screen.safeArea);if(layout.Safe.width<=0||layout.Safe.height<=0)return;
             theme??=new FrontEndTheme();centered??=new GUIStyle(theme.Body){alignment=TextAnchor.MiddleCenter,fontSize=14};

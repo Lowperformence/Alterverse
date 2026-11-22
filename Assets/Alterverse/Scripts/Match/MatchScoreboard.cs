@@ -16,6 +16,12 @@ private string zeroFrontLabel,lumenFrontLabel,respawnCountdownLabel;
 private int respawnCountdownSecond=-1;
 
 public bool ResultCommitted => matchEnded && rewardGranted;private bool manualBoardOpen;
+public bool IsMatchEnded => matchEnded;
+public bool IsFinaleComplete => matchEnded && finaleCompleted;
+private const float FinaleDurationSeconds = 3.35f;
+private float finaleStartedAt = -1f;
+private bool finaleCompleted;
+private GUIStyle finaleTitleStyle, finaleSubStyle, finaleTagStyle;
 private bool resultSnapshotReady,resultSnapshotWarning;
 private int battlePassXpBefore;
 private bool invitedFriendAtStart;
@@ -25,9 +31,9 @@ private sealed class Entry{public Health Health;public TeamMember Member;public 
 public float BoardPerformance;public bool BoardOwn;
 public string BoardName,BoardKills,BoardDeaths,BoardAssists,BoardScore;
 }public static MatchScoreboard Instance{get;private set;}[SerializeField]private float refreshInterval=.5f,assistWindow=8f;private readonly Dictionary<Health,Entry> entries=new();private readonly Dictionary<Health,Dictionary<TeamMember,float>> damageCredit=new();private readonly Dictionary<TeamMember,Dictionary<TeamMember,float>> supportCredit=new();private float nextRefresh;private HeroRespawn playerRespawn;private CoopRespawnReplica coopRespawn;private DimensionsFront front;private bool matchEnded,rewardGranted,rewardPending;private int winningTeam,matchReward,matchXp,matchBaseReward,matchShardBonus,matchBaseXp,matchXpBonus,playerKills,playerDeaths,playerAssists,playerObjectives,playerQuestKills,playerHotZoneCaptures,playerSoldierKills,battlePassLevelBefore=1;private float matchBonusPercent;private float playerDamageDealt,playerDamageTaken,playerHealing,playerFrontContribution;private UniversalHeroCosmetic matchBonusCosmetic=UniversalHeroCosmetic.Original;private BattleItemType matchItemDrop;
-private void Awake(){if(Instance!=null&&Instance!=this){Destroy(gameObject);return;}Instance=this;rewardGranted=false;matchEnded=false;MatchClock.Set(PauseReason.Result,false);}
+private void Awake(){if(Instance!=null&&Instance!=this){Destroy(gameObject);return;}Instance=this;rewardGranted=false;matchEnded=false;finaleCompleted=false;MatchClock.SetImpact(1f);MatchClock.Set(PauseReason.Result,false);}
 private void Start(){invitedFriendAtStart=HasInvitedFriend();RefreshRoster();RefreshLocalRespawn();front=Object.FindAnyObjectByType<DimensionsFront>();if(front!=null)front.MatchEnded+=OnMatchEnded;}
-private void Update(){if(Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+refreshInterval;RefreshRoster();RefreshLocalRespawn();if(front==null){front=Object.FindAnyObjectByType<DimensionsFront>();if(front!=null)front.MatchEnded+=OnMatchEnded;}}if(matchEnded)RefreshResultPresentation();else UpdateRespawnBoard();}
+private void Update(){if(Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+refreshInterval;RefreshRoster();RefreshLocalRespawn();if(front==null){front=Object.FindAnyObjectByType<DimensionsFront>();if(front!=null)front.MatchEnded+=OnMatchEnded;}}if(matchEnded){UpdateFinaleSequence();RefreshResultPresentation();}else UpdateRespawnBoard();}
 private bool HasInvitedFriend()
 {
     CoopMatchPlan plan=CoopAuthority.ActivePlan;
@@ -91,7 +97,7 @@ for(int i=0;i<active.Count;i++)
 {
 Health health=active[i];if(health==null||entries.ContainsKey(health))continue;
 TeamMember member=health.GetComponent<TeamMember>();if(!IsHero(member))continue;
-HeroIdentity identity=member.GetComponent<HeroIdentity>();CoopHeroSlot coop=member.GetComponent<CoopHeroSlot>();string n=coop!=null?CoopDisplayName(coop):(member.GetComponent<HeroRespawn>()!=null?PlayerProfile.PlayerName:(identity!=null?identity.DisplayName:DisplayName(member.gameObject.name)));entries.Add(health,new Entry{Health=health,Member=member,Identity=identity,Slot=coop,Name=n});health.DiedWithSource+=OnHeroDied;}}private void OnHeroDied(Health victim,GameObject source){if(victim==null||!entries.TryGetValue(victim,out Entry victimEntry))return;victimEntry.Deaths++;TeamMember killer=source!=null?source.GetComponentInParent<TeamMember>():null;if(IsHero(killer)&&victimEntry.Member!=null&&killer.Team!=victimEntry.Member.Team){Entry killerEntry=FindEntry(killer);if(killerEntry!=null)killerEntry.Kills++;HashSet<TeamMember> credited=null;if(damageCredit.TryGetValue(victim,out Dictionary<TeamMember,float> credits))foreach(var credit in credits)if(IsHero(credit.Key)&&credit.Key!=killer&&Time.time-credit.Value<=assistWindow&&credit.Key.Team==killer.Team){credited??=new HashSet<TeamMember>();if(credited.Add(credit.Key)){Entry assist=FindEntry(credit.Key);if(assist!=null){assist.Assists++;MatchTelemetry.Instance?.RecordAssist(assist.Health);}}}if(supportCredit.TryGetValue(killer,out Dictionary<TeamMember,float> supCredits))foreach(var sup in supCredits)if(IsHero(sup.Key)&&sup.Key!=killer&&Time.time-sup.Value<=assistWindow&&sup.Key.Team==killer.Team){credited??=new HashSet<TeamMember>();if(credited.Add(sup.Key)){Entry assist=FindEntry(sup.Key);if(assist!=null){assist.Assists++;MatchTelemetry.Instance?.RecordAssist(assist.Health);}}}}damageCredit.Remove(victim);}private Entry FindEntry(TeamMember member){foreach(Entry e in entries.Values)if(e.Member==member)return e;return null;}
+HeroIdentity identity=member.GetComponent<HeroIdentity>();CoopHeroSlot coop=member.GetComponent<CoopHeroSlot>();string n=coop!=null?CoopDisplayName(coop):(member.GetComponent<HeroRespawn>()!=null?PlayerProfile.PlayerName:(identity!=null?identity.DisplayName:DisplayName(member.gameObject.name)));entries.Add(health,new Entry{Health=health,Member=member,Identity=identity,Slot=coop,Name=n});health.DiedWithSource+=OnHeroDied;}}private void OnHeroDied(Health victim,GameObject source){if(matchEnded||victim==null||!entries.TryGetValue(victim,out Entry victimEntry))return;victimEntry.Deaths++;TeamMember killer=source!=null?source.GetComponentInParent<TeamMember>():null;if(IsHero(killer)&&victimEntry.Member!=null&&killer.Team!=victimEntry.Member.Team){Entry killerEntry=FindEntry(killer);if(killerEntry!=null)killerEntry.Kills++;HashSet<TeamMember> credited=null;if(damageCredit.TryGetValue(victim,out Dictionary<TeamMember,float> credits))foreach(var credit in credits)if(IsHero(credit.Key)&&credit.Key!=killer&&Time.time-credit.Value<=assistWindow&&credit.Key.Team==killer.Team){credited??=new HashSet<TeamMember>();if(credited.Add(credit.Key)){Entry assist=FindEntry(credit.Key);if(assist!=null){assist.Assists++;MatchTelemetry.Instance?.RecordAssist(assist.Health);}}}if(supportCredit.TryGetValue(killer,out Dictionary<TeamMember,float> supCredits))foreach(var sup in supCredits)if(IsHero(sup.Key)&&sup.Key!=killer&&Time.time-sup.Value<=assistWindow&&sup.Key.Team==killer.Team){credited??=new HashSet<TeamMember>();if(credited.Add(sup.Key)){Entry assist=FindEntry(sup.Key);if(assist!=null){assist.Assists++;MatchTelemetry.Instance?.RecordAssist(assist.Health);}}}}damageCredit.Remove(victim);}private Entry FindEntry(TeamMember member){foreach(Entry e in entries.Values)if(e.Member==member)return e;return null;}
 // Absolute server snapshots repair packet loss without replaying death or reward events.
 public void GetNetworkScore(Health health,out int kills,out int deaths,out int assists)
 {
@@ -116,7 +122,22 @@ RefreshLocalRespawn();
 return CoopAuthority.Active?(localHeroSlot!=null?localHeroSlot.GetComponent<TeamMember>():null):
     playerRespawn!=null?playerRespawn.GetComponent<TeamMember>():null;
 }
-private static string DisplayName(string raw)=>raw.Replace("AV_","").Replace("Bot_"," ");public int KillsForTeam(int team)=>TeamKills(team);private int TeamKills(int team){int total=0;foreach(Entry e in entries.Values)if(e.Member!=null&&e.Member.Team==team)total+=e.Kills;return total;}private void OnMatchEnded(int team){if(matchEnded)return;winningTeam=team;battlePassLevelBefore=BattlePassProgress.Level;battlePassXpBefore=BattlePassProgress.Xp;resultDifficulty=BotDifficultySettings.Current;matchEnded=true;rewardPending=true;TeamMember player=LocalPlayerMember();bool won=player!=null&&player.Team==winningTeam;DimensionAudio.Play(won?DimensionSound.Victory:DimensionSound.Defeat,1f);MatchClock.Set(PauseReason.Result,true);}private void LateUpdate()
+private static string DisplayName(string raw)=>raw.Replace("AV_","").Replace("Bot_"," ");public int KillsForTeam(int team)=>TeamKills(team);private int TeamKills(int team){int total=0;foreach(Entry e in entries.Values)if(e.Member!=null&&e.Member.Team==team)total+=e.Kills;return total;}private void OnMatchEnded(int team){if(matchEnded)return;winningTeam=team;battlePassLevelBefore=BattlePassProgress.Level;battlePassXpBefore=BattlePassProgress.Xp;resultDifficulty=BotDifficultySettings.Current;matchEnded=true;rewardPending=true;finaleStartedAt=Time.unscaledTime;finaleCompleted=false;TeamMember player=LocalPlayerMember();bool won=player!=null&&player.Team==winningTeam;DimensionAudio.Play(won?DimensionSound.Victory:DimensionSound.Defeat,1f);MatchClock.SetImpact(.68f);Alterverse.Visuals.RealityCoreShell.TriggerMatchFinale(winningTeam);}
+private void UpdateFinaleSequence()
+{
+    if(finaleCompleted)return;
+    float elapsed=Mathf.Max(0f,Time.unscaledTime-finaleStartedAt);
+    if(elapsed>=.74f)MatchClock.SetImpact(1f);
+    if(elapsed>=FinaleDurationSeconds)CompleteFinaleSequence();
+}
+private void CompleteFinaleSequence()
+{
+    if(finaleCompleted)return;
+    finaleCompleted=true;
+    MatchClock.SetImpact(1f);
+    MatchClock.Set(PauseReason.Result,true);
+}
+private void LateUpdate()
 {
 if(!rewardPending||rewardGranted||Time.unscaledTime<nextRewardAttempt)return;
 rewardPending=false;RefreshRoster();
@@ -332,11 +353,102 @@ private void RefreshResultPresentation()
 }
 private void DrawResult()
 {
-    if(resultScreen==null)return;
     float scale=MatchResultLayout.Scale(Screen.safeArea);
-    if(resultScreen.Draw(Screen.safeArea.width/scale,Screen.safeArea.height/scale)&&rewardGranted)
+    float width=Screen.safeArea.width/scale,height=Screen.safeArea.height/scale;
+    if(!finaleCompleted)
+    {
+        DrawFinaleOverlay(width,height);
+        return;
+    }
+    if(resultScreen==null)return;
+    if(resultScreen.Draw(width,height)&&rewardGranted)
     {
         _ = NetworkRoundLoop.OnlineReturnsToLobby ? MatchExit.ReturnToOnlineLobbyAsync() : MatchExit.ReturnToMenuAsync();
+    }
+}
+private void DrawFinaleOverlay(float width,float height)
+{
+    float elapsed=Mathf.Max(0f,Time.unscaledTime-finaleStartedAt);
+    TeamMember player=LocalPlayerMember();
+    bool localWon=player!=null&&player.Team==winningTeam;
+    int losingTeam=winningTeam==0?1:0;
+    string winningName=winningTeam==0?"ZERO":"LUMEN";
+    string losingName=losingTeam==0?"ZERO":"LUMEN";
+    Color winAccent=winningTeam==0?FrontEndTheme.Zero:new Color(1f,.76f,.22f,1f);
+    Color bannerAccent=localWon?new Color(.18f,.92f,.98f,1f):new Color(.96f,.34f,.44f,1f);
+
+    float flash1=elapsed>=.76f&&elapsed<1.12f?1f-(elapsed-.76f)/.36f:0f;
+    float flash2=elapsed>=1.44f&&elapsed<1.90f?1f-(elapsed-1.44f)/.46f:0f;
+    float flash=Mathf.Max(flash1*.22f,flash2*.30f);
+    if(flash>.005f)
+        FrontEndTheme.Fill(new Rect(0,0,width,height),new Color(winAccent.r,winAccent.g,winAccent.b,flash));
+
+    if(finaleTitleStyle==null)
+    {
+        finaleTitleStyle=new GUIStyle(boardTheme.Heading)
+        {
+            font=FrontEndTypography.Brand,
+            fontSize=28,
+            fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleCenter,
+            normal={textColor=Color.white}
+        };
+        finaleSubStyle=new GUIStyle(boardTheme.Small)
+        {
+            font=FrontEndTypography.Display,
+            fontSize=13,
+            fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleCenter,
+            normal={textColor=new Color(.82f,.92f,.98f,.92f)}
+        };
+        finaleTagStyle=new GUIStyle(boardTheme.Small)
+        {
+            font=FrontEndTypography.Display,
+            fontSize=11,
+            fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleCenter,
+            normal={textColor=bannerAccent}
+        };
+    }
+
+    float bannerW=Mathf.Min(680f,width-28f);
+    float bannerH=104f;
+    Rect banner=new Rect((width-bannerW)*.5f,16f,bannerW,bannerH);
+    Texture2D px=FrontEndTheme.Pixel;
+    DimensionUiMotif.DrawAngledPanel(banner,px,new Color(.02f,.05f,.09f,.86f),
+        new Color(bannerAccent.r,bannerAccent.g,bannerAccent.b,.78f),14f,1.6f);
+    DimensionUiMotif.DrawScanlines(new Rect(banner.x+4f,banner.y+4f,banner.width-8f,banner.height-8f),px,
+        new Color(bannerAccent.r,bannerAccent.g,bannerAccent.b,.04f),5f);
+    DimensionUiMotif.DrawCornerBrackets(banner,px,winAccent,16f,2f);
+
+    bool detonated=elapsed>=.78f;
+    finaleTagStyle.normal.textColor=winAccent;
+    string topTag=detonated
+        ? $"[ REALITY CORE OBLITERATED  //  TEAM {winningName} DOMINANCE 100% ]"
+        : $"[ FRONTLINE BREACH  //  TARGETING {losingName} REALITY CORE ]";
+    GUI.Label(new Rect(banner.x+16f,banner.y+8f,banner.width-32f,20f),topTag,finaleTagStyle);
+
+    finaleTitleStyle.normal.textColor=localWon?new Color(1f,.92f,.54f,1f):new Color(.98f,.62f,.70f,1f);
+    string headline=localWon
+        ? $"VICTORY  //  {losingName} BASE DESTROYED"
+        : $"DEFEAT  //  {losingName} BASE DESTROYED";
+    GUI.Label(new Rect(banner.x+16f,banner.y+29f,banner.width-32f,40f),headline,finaleTitleStyle);
+
+    string subline=detonated
+        ? $"SECTOR COLLAPSE CONFIRMED  •  WINNING SIDE: TEAM {winningName}"
+        : "CRITICAL REACTOR OVERLOAD  •  DETONATION IMMINENT";
+    GUI.Label(new Rect(banner.x+16f,banner.y+69f,banner.width-32f,20f),subline,finaleSubStyle);
+
+    float progress=Mathf.Clamp01(elapsed/FinaleDurationSeconds);
+    Rect barBg=new Rect(banner.x+22f,banner.yMax-8f,banner.width-44f,3f);
+    FrontEndTheme.Fill(barBg,new Color(1f,1f,1f,.12f));
+    FrontEndTheme.Fill(new Rect(barBg.x,barBg.y,barBg.width*progress,barBg.height),winAccent);
+
+    if(elapsed>=1.10f)
+    {
+        Rect skipRect=new Rect(width-214f,height-54f,196f,40f);
+        if(boardTheme.Action(skipRect,"COMBAT REPORT >>",true))
+            CompleteFinaleSequence();
     }
 }
 private void DrawTeam(List<Entry> team,float x,float y,float width,string title)
@@ -426,7 +538,7 @@ private void DrawTeamSocialButtons(List<Entry> team,float x,float y,float width)
         }
     }
 }
-private void OnDestroy(){foreach(var pair in entries)if(pair.Key!=null)pair.Key.DiedWithSource-=OnHeroDied;if(front!=null)front.MatchEnded-=OnMatchEnded;entries.Clear();supportCredit.Clear();if(Instance==this)Instance=null;}
+private void OnDestroy(){MatchClock.SetImpact(1f);foreach(var pair in entries)if(pair.Key!=null)pair.Key.DiedWithSource-=OnHeroDied;if(front!=null)front.MatchEnded-=OnMatchEnded;entries.Clear();supportCredit.Clear();if(Instance==this)Instance=null;}
 }
 }
 

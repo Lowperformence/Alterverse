@@ -5,16 +5,156 @@ public sealed class RealityCoreShell:MonoBehaviour
 {
 Transform root;Material metal,secondary,energy;
 Alterverse.Combat.Health health;Alterverse.Combat.RealityCore core;Color energyColor;float hitUntil;
-void Update(){if(energy==null)return;bool vulnerable=core!=null&&core.IsVulnerable;float hit=Time.unscaledTime<hitUntil?1:0;Color color=Color.Lerp(energyColor,Color.white,hit*.82f);float pulse=vulnerable?1.55f+.22f*Mathf.Sin(Time.time*3.4f):.30f;energy.SetColor("_EmissionColor",color*pulse);}
+bool collapsing;float collapseStartedAt;int collapseStage;Color collapseWinnerColor,collapseFireColor;
+ChronoRingMotion[] chronoRings;
+
+public static void TriggerMatchFinale(int winningTeam)
+{
+    int losingTeam=winningTeam==0?1:0;
+    RealityCoreShell targetShell=null;
+    foreach(RealityCoreShell shell in FindObjectsByType<RealityCoreShell>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
+    {
+        if(shell==null)continue;
+        int shellTeam=shell.core!=null?shell.core.Team:(shell.gameObject.name.Contains("Zero")?0:1);
+        if(shellTeam==losingTeam){targetShell=shell;break;}
+    }
+    var frontVisual=FindAnyObjectByType<Alterverse.Match.DimensionsFrontVisual>();
+    if(frontVisual!=null)frontVisual.TriggerFinaleSurge(winningTeam);
+    if(targetShell!=null)targetShell.BeginCollapse(winningTeam);
+    else
+    {
+        Vector3 fallbackPos=new Vector3(losingTeam==0?-36f:36f,0f,0f);
+        var cam=UnityEngine.Camera.main?.GetComponent<Alterverse.CameraSystem.MobaCamera>();
+        if(cam!=null){cam.BeginFinaleFocus(fallbackPos);cam.TriggerFinaleShake(.75f);}
+        Color winColor=winningTeam==0?StylizedArtDirection.ZeroEnergy:StylizedArtDirection.LumenEnergy;
+        Color fire=new Color(1f,.38f,.12f);
+        BomberNukeVfx.TryPlay(fallbackPos+Vector3.up*.35f,12.5f);
+        BomberExplosionVfx.Play(fallbackPos+Vector3.up*.45f,fire,12.5f);
+        BomberExplosionVfx.Play(fallbackPos+Vector3.up*1.7f,winColor,10f);
+    }
+}
+
+public void BeginCollapse(int winningTeam)
+{
+    if(collapsing)return;
+    collapsing=true;
+    collapseStartedAt=Time.unscaledTime;
+    collapseStage=0;
+    collapseWinnerColor=winningTeam==0?StylizedArtDirection.ZeroEnergy:StylizedArtDirection.LumenEnergy;
+    collapseFireColor=Alterverse.Match.ArenaVariantRuntime.IsKryon?new Color(.72f,.97f,1f):
+        Alterverse.Match.ArenaVariantRuntime.IsNoxara?new Color(1f,.74f,.04f):new Color(1f,.36f,.10f);
+    chronoRings=GetComponentsInChildren<ChronoRingMotion>(true);
+    for(int i=0;i<chronoRings.Length;i++)
+        if(chronoRings[i]!=null)chronoRings[i].Configure((i%2==0?1:-1)*(160f+i*65f));
+    var cam=UnityEngine.Camera.main?.GetComponent<Alterverse.CameraSystem.MobaCamera>();
+    if(cam!=null)cam.BeginFinaleFocus(transform.position);
+}
+
+void Update()
+{
+    if(collapsing)
+    {
+        UpdateCollapse();
+        return;
+    }
+    if(energy==null)return;
+    bool vulnerable=core!=null&&core.IsVulnerable;
+    float hit=Time.unscaledTime<hitUntil?1:0;
+    Color color=Color.Lerp(energyColor,Color.white,hit*.82f);
+    float pulse=vulnerable?1.55f+.22f*Mathf.Sin(Time.time*3.4f):.30f;
+    energy.SetColor("_EmissionColor",color*pulse);
+}
+
+void UpdateCollapse()
+{
+    float elapsed=Mathf.Max(0f,Time.unscaledTime-collapseStartedAt);
+    Vector3 pos=transform.position;
+    var cam=UnityEngine.Camera.main?.GetComponent<Alterverse.CameraSystem.MobaCamera>();
+
+    if(elapsed<1.46f&&root!=null)
+    {
+        float tremor=Mathf.Lerp(.04f,.22f,Mathf.Clamp01(elapsed/1.4f));
+        root.localPosition=new Vector3(
+            Mathf.Sin(Time.unscaledTime*68f)*tremor,
+            Mathf.Cos(Time.unscaledTime*54f)*tremor*.4f,
+            Mathf.Sin(Time.unscaledTime*79f+1.1f)*tremor);
+    }
+
+    if(energy!=null)
+    {
+        if(elapsed<1.46f)
+        {
+            float flash=.5f+.5f*Mathf.Sin(Time.unscaledTime*34f);
+            Color overload=Color.Lerp(Color.Lerp(energyColor,collapseWinnerColor,flash),Color.white,.45f+.35f*flash);
+            energy.SetColor("_EmissionColor",overload*(2.4f+elapsed*1.8f));
+        }
+        else
+        {
+            float ember=.12f+.08f*Mathf.Sin(Time.unscaledTime*11f);
+            energy.SetColor("_EmissionColor",collapseFireColor*ember);
+        }
+    }
+
+    if(collapseStage==0&&elapsed>=.22f)
+    {
+        collapseStage=1;
+        BomberExplosionVfx.Play(pos+Vector3.up*1.65f,collapseWinnerColor,4.6f);
+        if(cam!=null)cam.TriggerFinaleShake(.25f);
+    }
+    if(collapseStage==1&&elapsed>=.50f)
+    {
+        collapseStage=2;
+        BomberExplosionVfx.Play(pos+new Vector3(.6f,1.4f,-.5f),collapseFireColor,5.4f);
+        if(cam!=null)cam.TriggerFinaleShake(.35f);
+    }
+    if(collapseStage==2&&elapsed>=.78f)
+    {
+        collapseStage=3;
+        Vector3 impact=pos+Vector3.up*.35f;
+        BomberNukeVfx.TryPlay(impact,11.5f);
+        BomberExplosionVfx.Play(impact,collapseFireColor,11.5f);
+        BomberExplosionVfx.Play(pos+Vector3.up*1.75f,collapseWinnerColor,9.5f);
+        Alterverse.Audio.DimensionAudio.PlayAt(Alterverse.Audio.DimensionSound.Explosion,impact,1f);
+        if(cam!=null)cam.TriggerFinaleShake(.78f);
+    }
+    if(collapseStage==3&&elapsed>=1.12f)
+    {
+        collapseStage=4;
+        Vector3 northFeed=pos+new Vector3(-1.9f,.32f,2.4f);
+        Vector3 southFeed=pos+new Vector3(1.8f,.32f,-2.4f);
+        BomberNukeVfx.TryPlay(northFeed,8.5f);
+        BomberExplosionVfx.Play(northFeed,collapseFireColor,8.5f);
+        BomberExplosionVfx.Play(southFeed,collapseWinnerColor,8.2f);
+        Alterverse.Audio.DimensionAudio.PlayAt(Alterverse.Audio.DimensionSound.Explosion,northFeed,.9f);
+        if(cam!=null)cam.TriggerFinaleShake(.62f);
+    }
+    if(collapseStage==4&&elapsed>=1.46f)
+    {
+        collapseStage=5;
+        Vector3 coreBlast=pos+Vector3.up*.55f;
+        BomberNukeVfx.TryPlay(coreBlast,14.5f);
+        BomberExplosionVfx.Play(coreBlast,collapseFireColor,14.5f);
+        BomberExplosionVfx.Play(pos+Vector3.up*2.1f,collapseWinnerColor,12f);
+        Alterverse.Audio.DimensionAudio.PlayAt(Alterverse.Audio.DimensionSound.Explosion,coreBlast,1f);
+        if(cam!=null)cam.TriggerFinaleShake(.98f);
+        if(root!=null)
+        {
+            root.localPosition=new Vector3(0,-.38f,0);
+            root.localRotation=Quaternion.Euler(14f,0f,-11f);
+            root.localScale=new Vector3(1.16f,.72f,1.16f);
+        }
+        if(chronoRings!=null)
+        {
+            for(int i=0;i<chronoRings.Length;i++)
+                if(chronoRings[i]!=null)chronoRings[i].Configure(0f);
+        }
+    }
+}
+
 void OnHit(float damage,float absorbed,GameObject source){if(damage>0)hitUntil=Time.unscaledTime+.18f;}
 public void Build(bool zero){if(root!=null)return;EnsureSolidCollision();health=GetComponent<Alterverse.Combat.Health>();core=GetComponent<Alterverse.Combat.RealityCore>();if(health!=null)health.Damaged+=OnHit;root=new GameObject("DF_RealityCoreProduction").transform;root.SetParent(transform,false);root.localScale=Vector3.one*1.10f;Color e=zero?StylizedArtDirection.ZeroEnergy:StylizedArtDirection.LumenEnergy;energyColor=e;metal=Mat(Color.Lerp(StylizedArtDirection.Ink,zero?StylizedArtDirection.ZeroDark:StylizedArtDirection.LumenDark,.55f),.74f,.34f);secondary=Mat(Color.Lerp(Color.gray,zero?StylizedArtDirection.ZeroMid:StylizedArtDirection.LumenMid,.35f),.62f,.48f);energy=Mat(Color.Lerp(e,Color.white,.04f),.10f,.76f,true);StructureSurfaceMaterials.Apply(metal,StructureFinish.Metal);StructureSurfaceMaterials.Apply(secondary,StructureFinish.Deck);BuildBase();BuildFrame(zero);BuildChronosphere(zero);HorizontalRing("CoreHalo",1.42f,.035f,1.73f,energy);}
 void EnsureSolidCollision()
 {
-    // The production shell reaches roughly 1.55 m from the core centre after its
-    // visual scale is applied. The old bootstrap collider (radius .9 m) only
-    // covered the reactor centre, so characters could walk visibly inside the shell.
-    // Keep the collider on the actual structure object so the surrounding 4.75 m
-    // production deck remains fully walkable.
     CapsuleCollider body=GetComponent<CapsuleCollider>()??gameObject.AddComponent<CapsuleCollider>();
     body.isTrigger=false;
     body.direction=1;

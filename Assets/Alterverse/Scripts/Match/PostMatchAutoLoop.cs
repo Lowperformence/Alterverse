@@ -40,7 +40,7 @@ namespace Alterverse.Match
                 var current = FindAnyObjectByType<DimensionsFront>();
                 if (current != trackedFront) { trackedFront = current; restartAt = -1; }
             }
-            if (trackedFront == null || !trackedFront.HasEnded || MatchScoreboard.Instance == null || !MatchScoreboard.Instance.ResultCommitted) return;
+            if (trackedFront == null || !trackedFront.HasEnded || MatchScoreboard.Instance == null || !MatchScoreboard.Instance.ResultCommitted || !MatchScoreboard.Instance.IsFinaleComplete) return;
             if (restartAt < 0) restartAt = Time.unscaledTime + 12;
             if (Time.unscaledTime >= restartAt)
             {
@@ -65,7 +65,7 @@ namespace Alterverse.Match
         {
             if (MainMenuController.IsVisible || MatchExit.Leaving) return;
             var front = trackedFront;
-            if (front == null || !front.HasEnded) return;
+            if (front == null || !front.HasEnded || MatchScoreboard.Instance == null || !MatchScoreboard.Instance.IsFinaleComplete) return;
             string text;
             if (CoopAuthority.Active)
             {

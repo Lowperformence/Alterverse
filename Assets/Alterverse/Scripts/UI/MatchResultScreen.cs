@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Alterverse.Combat;
 using Alterverse.Profile;
@@ -144,7 +144,6 @@ namespace Alterverse.UI
 
         public void SetData(MatchResultScreenData value)
         {
-            if (data == null) shownAt = Time.unscaledTime;
             data = value;
             data.Prepare();
         }
@@ -152,6 +151,7 @@ namespace Alterverse.UI
         public bool Draw(float width, float height)
         {
             if (data == null) return false;
+            if (shownAt <= 0f) shownAt = Time.unscaledTime;
             EnsureStyles();
             var layout = new MatchResultLayout(width, height);
 

@@ -36,6 +36,11 @@ namespace Alterverse.Match
         }
         public void PulseImpact(float worldZ,int scoringTeam)
         {impactZ=Mathf.Clamp(worldZ,-frontLength*.5f,frontLength*.5f);impactStrength=scoringTeam==1?-1:1;impactTime=Time.time;}
+        public void TriggerFinaleSurge(int winningTeam)
+        {
+            targetX=ControlToX(winningTeam==1?100f:0f);
+            PulseImpact(0f,winningTeam);
+        }
         private void Update(){if(fault!=null&&Time.timeScale>0)UpdateLines(1-Mathf.Exp(-smoothing*Time.deltaTime));if(collision!=null)collision.Tick(center);}
         private void UpdateLines(float blend)
         {
