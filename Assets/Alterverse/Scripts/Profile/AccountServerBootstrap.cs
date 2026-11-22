@@ -172,6 +172,7 @@ namespace Alterverse.Profile
             ApplyGooglePlayDisplayName();
             GooglePlayLevelLeaderboard.SubmitCurrentScore();
         }
+        float nextDisplayNameCheck;
         void ApplyGooglePlayDisplayName()
         {
             if(!GooglePlayAccountReady)return;
@@ -185,6 +186,11 @@ namespace Alterverse.Profile
             if(UnityServices.State==ServicesInitializationState.Initialized&&AuthenticationService.Instance.IsAuthorized&&subscribed)
             {
                 if(connectedPlayer!=AuthenticationService.Instance.PlayerId)OnSignedIn();
+                if(GooglePlayAccountReady&&PaidShardCommerce.Instance?.Ready==true&&AccountProfilePrefs.Attached&&Time.unscaledTime>=nextDisplayNameCheck)
+                {
+                    nextDisplayNameCheck=Time.unscaledTime+3f;
+                    ApplyGooglePlayDisplayName();
+                }
             }
         }
         public async Task<bool> SignInAsync(string username,string password,bool register)

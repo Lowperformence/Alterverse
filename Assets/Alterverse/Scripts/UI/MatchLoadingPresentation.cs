@@ -331,7 +331,7 @@ namespace Alterverse.UI
 
                 for (int s = 0; s < 4; s++)
                 {
-                    HeroId slotHero = s == 0 ? activeHero : AllyLineupFallback[s];
+                    HeroId slotHero = ResolveSquadHero(activeHero, true, s);
                     Rect slotRect = new Rect(squadPod.x + 14f + s * (miniW + 6f), slotAreaY, miniW, slotAreaH);
                     theme.Panel(slotRect);
                     DrawCornerBrackets(slotRect, s == 0 ? thermalOrange : iceBlue, 10f, 1f);
@@ -351,7 +351,7 @@ namespace Alterverse.UI
                 float enemyStartX = vsBadge.x + vsBadge.width + 6f;
                 for (int s = 0; s < 4; s++)
                 {
-                    HeroId enemyHero = EnemyLineupFallback[s];
+                    HeroId enemyHero = ResolveSquadHero(activeHero, false, s);
                     Rect slotRect = new Rect(enemyStartX + s * (miniW + 6f), slotAreaY, miniW, slotAreaH);
                     theme.Panel(slotRect);
                     DrawCornerBrackets(slotRect, thermalOrange, 10f, 1f);
@@ -395,6 +395,35 @@ namespace Alterverse.UI
             FrontEndTheme.Fill(barBg, new Color(.14f, .24f, .36f, .48f));
             FrontEndTheme.Fill(new Rect(barBg.x, barBg.y, barBg.width * Mathf.Clamp01(ratio), 8f),
                 new Color(barColor.r, barColor.g, barColor.b, .92f));
+        }
+
+        private static HeroId ResolveSquadHero(HeroId activeHero, bool allied, int teamIndex)
+        {
+            if (allied && teamIndex == 0) return activeHero;
+            var plan = CoopAuthority.ActivePlan;
+            var slots = plan?.Session?.Slots;
+            if (slots != null && slots.Length >= 8)
+            {
+                int localSlot = CoopRosterBuilder.FindLocalHumanSlot(plan);
+                if (localSlot < 0 || localSlot >= 8) localSlot = 0;
+                int localTeamStart = (localSlot >= 4) ? 4 : 0;
+                int enemyTeamStart = (localTeamStart == 0) ? 4 : 0;
+                if (allied)
+                {
+                    int localIdxInTeam = localSlot - localTeamStart;
+                    int pick = teamIndex <= localIdxInTeam ? teamIndex - 1 : teamIndex;
+                    int slotIdx = localTeamStart + pick;
+                    if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
+                        return slots[slotIdx].Hero;
+                }
+                else
+                {
+                    int slotIdx = enemyTeamStart + teamIndex;
+                    if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
+                        return slots[slotIdx].Hero;
+                }
+            }
+            return allied ? AllyLineupFallback[teamIndex] : EnemyLineupFallback[teamIndex];
         }
 
         private static HeroId ResolveHero()
