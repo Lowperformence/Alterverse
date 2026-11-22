@@ -28,7 +28,7 @@ namespace Alterverse.UI
                 ? OnlinePartyService.Instance.LocalHero
                 : (HeroId)selectedHero;
             if (!HeroUnlockInventory.Owned(hero))
-                hero = HeroId.Aegis;
+                hero = HeroId.Veyr;
             SelectLobbyHero(hero);
             OfflineLobbyRoster.Begin(hero);
             choosingMatchMode = true;
