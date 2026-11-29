@@ -41,13 +41,32 @@ namespace Alterverse.Visuals
         {
             if (actor == null) return;
             Vector3 ground = Ground(center);
+            float burnDuration = NewHeroesBalance.SolarisRiftBurnDuration;
             Fx(HeroFxShape.Ring, ground, SolarCrimson, radius * 1.05f, 0.42f, HeroFxMotion.Expand, actor: actor);
             Fx(HeroFxShape.Ring, ground + Vector3.up * 0.04f, SolarGold, radius * 0.78f, 0.36f, HeroFxMotion.Expand, actor: actor);
-            Fx(HeroFxShape.Cracks, ground + Vector3.up * 0.02f, SolarAmber, radius * 0.92f, 0.44f, HeroFxMotion.Expand, actor: actor);
             HeroVfxPool.Emit(HeroFxShape.ShockDome, ground + Vector3.up * 0.18f, ground + Vector3.up * 0.18f,
                 new Vector3(radius * 1.15f, 1.45f, radius * 1.15f), SolarAmber, 0.38f, HeroFxMotion.Expand, owner: actor);
             Fx(HeroFxShape.Orb, ground + Vector3.up * 0.55f, SolarCore, radius * 0.45f, 0.32f, HeroFxMotion.Contract, actor: actor);
             Shards(actor, ground + Vector3.up * 0.25f, radius * 0.65f, 4);
+
+            // Persistent 3-second burning ground flame zone
+            Fx(HeroFxShape.Ring, ground + Vector3.up * 0.02f, new Color(SolarCrimson.r, SolarCrimson.g, SolarCrimson.b, 0.82f),
+                radius, burnDuration, HeroFxMotion.Hold, actor: actor);
+            Fx(HeroFxShape.Cracks, ground + Vector3.up * 0.025f, SolarAmber, radius * 0.94f, burnDuration, HeroFxMotion.Hold, actor: actor);
+            Fx(HeroFxShape.Runes, ground + Vector3.up * 0.05f, new Color(SolarGold.r, SolarGold.g, SolarGold.b, 0.76f),
+                radius * 0.82f, burnDuration, HeroFxMotion.Orbit, actor: actor);
+
+            for (int wave = 0; wave < 6; wave++)
+            {
+                float delay = wave * 0.48f;
+                Vector3 flameCenter = ground + Vector3.up * 0.06f;
+                HeroVfxPool.Sprite(HeroFxSprite.Fireball, flameCenter + Vector3.up * 0.22f, flameCenter + Vector3.up * 0.62f,
+                    new Vector2(radius * 0.72f, radius * 0.72f),
+                    wave % 2 == 0 ? SolarAmber : SolarCrimson, 0.52f, actor,
+                    HeroFxMotion.Expand, delay: delay);
+                Fx(HeroFxShape.Ring, flameCenter, SolarGold, radius * 0.88f, 0.46f,
+                    HeroFxMotion.Contract, actor: actor, delay: delay);
+            }
         }
 
         public static void SolarisFlareDash(GameObject actor, Vector3 from, Vector3 to)

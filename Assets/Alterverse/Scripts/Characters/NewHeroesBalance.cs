@@ -28,6 +28,9 @@ namespace Alterverse.Characters
         public const float SolarisRiftSlowSeconds = 1.8f;
         public const float SolarisRiftCooldown = 11f;
         public const float SolarisRiftWindup = 0.38f;
+        public const float SolarisRiftBurnDuration = 3f;
+        public const int SolarisRiftBurnTicks = 6;
+        public const float SolarisRiftBurnTickDamage = 6f;
 
         public const float SolarisSurgeRange = 3.5f;
         public const float SolarisSurgeShield = 35f;

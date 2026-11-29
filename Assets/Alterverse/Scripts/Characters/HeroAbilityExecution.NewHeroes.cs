@@ -80,5 +80,39 @@ namespace Alterverse.Characters
             }
             if (anyHit) HeroCombatAudio.Impact(gameObject, 2, origin + dir * 1.6f);
         }
+
+        private IEnumerator ResolveSolarisMagmaBurnZone(Vector3 center, float radius, int castLife)
+        {
+            float started = Time.time;
+            int ticks = 0;
+            while (ticks < NewHeroesBalance.SolarisRiftBurnTicks)
+            {
+                yield return null;
+                if (castLife != life || self == null || self.IsDead || !Alterverse.Multiplayer.CoopAuthority.CanSimulateHostGameplay)
+                    yield break;
+                float elapsed = Time.time - started;
+                int due = Mathf.Min(NewHeroesBalance.SolarisRiftBurnTicks, Mathf.FloorToInt((elapsed + 0.0001f) / 0.5f));
+                if (due <= ticks) continue;
+
+                bool confirmed = false;
+                for (int i = Health.Active.Count - 1; i >= 0; i--)
+                {
+                    Health enemy = Health.Active[i];
+                    if (!HeroCombatRules.Enemy(gameObject, enemy)) continue;
+                    if (!AimGeometry.Circle(center, enemy.transform.position, radius)) continue;
+                    float before = enemy.Current + enemy.Shield;
+                    for (int t = ticks; t < due; t++)
+                        HeroCombatRules.Damage(gameObject, enemy, NewHeroesBalance.SolarisRiftBurnTickDamage);
+                    if (enemy.Current + enemy.Shield < before)
+                    {
+                        confirmed = true;
+                        HeroCombatStatus.Apply(enemy, NewHeroesBalance.SolarisRiftSlow, 0.75f);
+                        HeroSkillVfx.Impact(gameObject, enemy, 1);
+                    }
+                }
+                if (confirmed) HeroCombatAudio.Impact(gameObject, 1, center);
+                ticks = due;
+            }
+        }
     }
 }

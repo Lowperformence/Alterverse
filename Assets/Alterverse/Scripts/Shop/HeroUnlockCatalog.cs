@@ -22,10 +22,11 @@ namespace Alterverse.Shop
         public const string Bolt7OwnedKey="DF_HeroOwned_Bolt7";
         public const string SolarisOwnedKey="DF_HeroOwned_Solaris";
         public const string KryosOwnedKey="DF_HeroOwned_Kryos";
-        // Timmy remains preview-only; Void Knight is released at its existing launch price.
+        // Timmy and Pyra Solaris remain preview-only (Coming Soon); Void Knight and Kryos Vane are released.
         public const bool TimmyReleased=false;
+        public const bool SolarisReleased=false;
         public const bool VoidKnightReleased=true;
-        public static bool Released(HeroId hero)=>hero==HeroId.VoidKnight?VoidKnightReleased:hero!=HeroId.Timmy||TimmyReleased;
+        public static bool Released(HeroId hero)=>hero==HeroId.VoidKnight?VoidKnightReleased:hero==HeroId.Solaris?SolarisReleased:hero!=HeroId.Timmy||TimmyReleased;
 
         // The Traveler is a paid shard unlock in normal play.
         public const bool TravelerFreeTestAccess=false;

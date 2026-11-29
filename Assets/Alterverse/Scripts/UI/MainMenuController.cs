@@ -938,7 +938,7 @@ namespace Alterverse.UI
                 "ANCHOR / PULL / AREA CONTROL":"TIME / LIGHT / MOBILITY  •  NO COMBAT POWER ADVANTAGE",theme.Small,true);
             theme.Label(new Rect(x,384,rw,92),
                 hero==HeroId.Solaris?
-                "Command concentrated solar plasma from the backline. Fire high-velocity Solar Lances, erupt molten Magma Rifts, and call down a shield-melting Supernova Collapse.":hero==HeroId.Kryos?
+                "Command concentrated solar plasma from the backline. Fire high-velocity Solar Lances, erupt molten Magma Rifts that burn the ground for 3s, and call down a Supernova Collapse. Coming soon.":hero==HeroId.Kryos?
                 "Lead the vanguard with a cryogenic halberd and Aegis tower shield. Chill enemies with a 20% slow chance on basic strikes, shield nearby allies with Cryo Bastion, and freeze formations with Absolute Zero.":hero==HeroId.Bolt7?
                 "A compact combat mech with a rapid-fire Gatling, two short-range grenades and Piston Ram. Null Field strips current enemy shields from its area.":hero==HeroId.VoidKnight?
                 "An armored swordsman from an unknown galaxy. Control distance with a two-handed greatsword, parry incoming strikes and drain enemy health with Eventide Cleave.":hero==HeroId.Timmy?

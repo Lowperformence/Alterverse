@@ -318,7 +318,7 @@ namespace Alterverse.Characters
             if (identity.Hero == HeroId.Kaelon && slot == 3) { self.Heal(50, false, gameObject);HeroSkillVfx.Support(gameObject,self,false,.45f); }
             if (identity.Hero == HeroId.Rook && slot == 3) { self.AddShield(65, 4,false);HeroSkillVfx.Support(gameObject,self,true,4); }
             if (identity.Hero == HeroId.Kryos && slot == 3) { self.Heal(NewHeroesBalance.KryosZeroSelfHeal, false, gameObject);HeroSkillVfx.Support(gameObject,self,false,.45f);HeroSkillVfx.KryosAbsoluteZeroNova(gameObject,center,areaAim.aoeRadius); }
-            if (identity.Hero == HeroId.Solaris && slot == 1) HeroSkillVfx.SolarisMagmaEruption(gameObject, center, areaAim.aoeRadius);
+            if (identity.Hero == HeroId.Solaris && slot == 1) { HeroSkillVfx.SolarisMagmaEruption(gameObject, center, areaAim.aoeRadius); StartCoroutine(ResolveSolarisMagmaBurnZone(center, areaAim.aoeRadius, life)); }
             if (identity.Hero == HeroId.Solaris && slot == 3) HeroSkillVfx.SolarisSupernovaDetonation(gameObject, center, areaAim.aoeRadius);
             if(confirmed)HeroCombatAudio.Impact(gameObject,slot,center);
             HeroSkillVfx.Area(gameObject, center, areaAim.aoeRadius, .3f, false,identity.Hero==HeroId.Mira,slot);
