@@ -395,19 +395,19 @@ namespace Alterverse.Visuals
 
         private Vector3 ResolvePlanarVelocity()
         {
-            Vector3 delta = hasLastPosition ? (transform.position - lastPosition) / Mathf.Max(0.0001f, Time.deltaTime) : Vector3.zero;
+            float dt = Mathf.Max(0.0001f, Time.deltaTime);
+            Vector3 delta = hasLastPosition ? (transform.position - lastPosition) / dt : Vector3.zero;
             lastPosition = transform.position;
             hasLastPosition = true;
             delta.y = 0f;
 
             var slot = GetComponent<CoopHeroSlot>();
-            if (slot != null && CoopMatchTransport.Instance != null && CoopMatchTransport.Instance.AuthoritativeActive && !slot.IsLocalHuman)
+            if (slot != null && CoopAuthority.Active && !CoopAuthority.LocalHasServerAuthority && !slot.IsLocalHuman)
             {
-                smoothPlanarVelocity = Vector3.Lerp(smoothPlanarVelocity, delta, 1f - Mathf.Exp(-16f * Time.deltaTime));
+                smoothPlanarVelocity = Vector3.Lerp(smoothPlanarVelocity, delta, 1f - Mathf.Exp(-14f * dt));
                 return smoothPlanarVelocity.sqrMagnitude > 0.0225f ? smoothPlanarVelocity : Vector3.zero;
             }
             hasSnapshotPosition = false;
-            if (motor != null && motor.PlanarVelocity.sqrMagnitude > 0.01f) return motor.PlanarVelocity;
             return delta;
         }
 
