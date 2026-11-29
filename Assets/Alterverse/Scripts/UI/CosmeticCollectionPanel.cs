@@ -426,6 +426,83 @@ namespace Alterverse.UI
                     FrontEndTheme.Fill(new Rect(c.x-s*.31f,c.y+s*.18f,s*.62f,s*.12f),new Color(.88f,.18f,.26f,alpha));
                     FrontEndTheme.Fill(new Rect(c.x-s*.06f,c.y+s*.18f,s*.12f,s*.12f),new Color(1f,.82f,.22f,alpha));
                     break;
+                case UniversalHeroCosmetic.AstronautHelmet:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.42f,c.y-s*.38f,s*.84f,s*.74f),new Color(.94f,.96f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.32f,c.y-s*.22f,s*.64f,s*.42f),new Color(1f,.72f,.16f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.24f,c.y-s*.16f,s*.16f,s*.10f),new Color(1f,.94f,.64f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.36f,c.y+s*.28f,s*.72f,s*.12f),new Color(.24f,.30f,.42f,alpha));
+                    break;
+                case UniversalHeroCosmetic.PlagueDoctorMask:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.50f,c.y-s*.26f,s*1.00f,s*.10f),new Color(.14f,.12f,.18f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.28f,c.y-s*.46f,s*.56f,s*.22f),new Color(.18f,.16f,.22f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.28f,c.y-s*.16f,s*.56f,s*.42f),new Color(.22f,.18f,.14f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.10f,c.y+s*.04f,s*.38f,s*.34f),new Color(.28f,.22f,.16f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.22f,c.y-s*.08f,s*.14f,s*.14f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x+s*.06f,c.y-s*.08f,s*.14f,s*.14f),accent);
+                    break;
+                case UniversalHeroCosmetic.SamuraiKabuto:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.48f,c.y-s*.08f,s*.96f,s*.36f),new Color(.12f,.12f,.16f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.34f,c.y-s*.28f,s*.68f,s*.34f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x-s*.38f,c.y-s*.52f,s*.12f,s*.32f),new Color(1f,.82f,.22f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.26f,c.y-s*.52f,s*.12f,s*.32f),new Color(1f,.82f,.22f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.26f,c.y-s*.30f,s*.52f,s*.08f),new Color(1f,.82f,.22f,alpha));
+                    break;
+                case UniversalHeroCosmetic.CyberKitsuneMask:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.42f,c.y-s*.54f,s*.20f,s*.32f),new Color(.96f,.96f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.22f,c.y-s*.54f,s*.20f,s*.32f),new Color(.96f,.96f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.36f,c.y-s*.46f,s*.10f,s*.20f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x+s*.26f,c.y-s*.46f,s*.10f,s*.20f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x-s*.38f,c.y-s*.24f,s*.76f,s*.58f),new Color(.96f,.96f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.26f,c.y-s*.08f,s*.18f,s*.10f),new Color(.14f,.96f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.08f,c.y-s*.08f,s*.18f,s*.10f),new Color(.14f,.96f,1f,alpha));
+                    break;
+                case UniversalHeroCosmetic.AnubisJackalHead:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.36f,c.y-s*.58f,s*.16f,s*.38f),new Color(.08f,.08f,.12f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.20f,c.y-s*.58f,s*.16f,s*.38f),new Color(.08f,.08f,.12f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.44f,c.y-s*.22f,s*.88f,s*.62f),new Color(.14f,.30f,.72f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.30f,c.y-s*.22f,s*.60f,s*.52f),new Color(.08f,.08f,.12f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.22f,c.y-s*.08f,s*.14f,s*.10f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x+s*.08f,c.y-s*.08f,s*.14f,s*.10f),accent);
+                    break;
+                case UniversalHeroCosmetic.DragoncallerHelm:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.54f,c.y-s*.52f,s*.18f,s*.46f),new Color(.16f,.12f,.14f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.36f,c.y-s*.52f,s*.18f,s*.46f),new Color(.16f,.12f,.14f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.38f,c.y-s*.24f,s*.76f,s*.58f),new Color(.52f,.10f,.14f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.08f,c.y-s*.42f,s*.16f,s*.28f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x-s*.26f,c.y-s*.04f,s*.16f,s*.10f),new Color(1f,.84f,.18f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.10f,c.y-s*.04f,s*.16f,s*.10f),new Color(1f,.84f,.18f,alpha));
+                    break;
+                case UniversalHeroCosmetic.CelestialArchangelHalo:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.42f,c.y-s*.52f,s*.84f,s*.12f),new Color(1f,.96f,.64f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.54f,c.y-s*.14f,s*.18f,s*.38f),new Color(.98f,.98f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.36f,c.y-s*.14f,s*.18f,s*.38f),new Color(.98f,.98f,1f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.36f,c.y+s*.02f,s*.72f,s*.24f),accent);
+                    for(int r=-2;r<=2;r++)
+                        FrontEndTheme.Fill(new Rect(c.x+r*s*.14f-s*.04f,c.y-s*.28f,s*.08f,s*.32f),accent);
+                    break;
+                case UniversalHeroCosmetic.InfernalDemonSkull:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.56f,c.y-s*.52f,s*.20f,s*.48f),new Color(.12f,.06f,.08f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x+s*.36f,c.y-s*.52f,s*.20f,s*.48f),new Color(.12f,.06f,.08f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.38f,c.y-s*.26f,s*.76f,s*.64f),new Color(.88f,.82f,.76f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.26f,c.y-s*.10f,s*.18f,s*.14f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x+s*.08f,c.y-s*.10f,s*.18f,s*.14f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x-s*.08f,c.y-s*.26f,s*.16f,s*.14f),new Color(1f,.78f,.18f,alpha));
+                    break;
+                case UniversalHeroCosmetic.DiamondEmperorCrown:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.46f,c.y+s*.06f,s*.92f,s*.24f),new Color(.88f,.94f,1f,alpha));
+                    for(int spire=-2;spire<=2;spire++)
+                    {
+                        float h=(2-Mathf.Abs(spire))*s*.10f+s*.28f;
+                        FrontEndTheme.Fill(new Rect(c.x+spire*s*.18f-s*.06f,c.y+s*.06f-h,s*.12f,h),accent);
+                        FrontEndTheme.Fill(new Rect(c.x+spire*s*.18f-4f,c.y-h-4f,8f,8f),new Color(1f,1f,1f,alpha));
+                    }
+                    break;
+                case UniversalHeroCosmetic.SingularityBlackHoleHead:
+                    FrontEndTheme.Fill(new Rect(c.x-s*.56f,c.y-s*.06f,s*1.12f,s*.14f),new Color(1f,.54f,.14f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.36f,c.y-s*.36f,s*.72f,s*.72f),accent);
+                    FrontEndTheme.Fill(new Rect(c.x-s*.26f,c.y-s*.26f,s*.52f,s*.52f),new Color(.03f,.02f,.06f,alpha));
+                    FrontEndTheme.Fill(new Rect(c.x-s*.46f,c.y-s*.02f,s*.92f,s*.06f),new Color(1f,.88f,.44f,alpha));
+                    break;
                 default:
                     FrontEndTheme.Fill(new Rect(c.x-s*.32f,c.y-s*.44f,s*.14f,s*.36f),new Color(.92f,.20f,.28f,alpha));
                     FrontEndTheme.Fill(new Rect(c.x-s*.50f,c.y-s*.12f,s*1.00f,s*.34f),new Color(.14f,.16f,.22f,alpha));

@@ -83,7 +83,17 @@ namespace Alterverse.Visuals
             UniversalHeroCosmetic.GoldenCrown,
             UniversalHeroCosmetic.VikingHelm,
             UniversalHeroCosmetic.ChefHat,
-            UniversalHeroCosmetic.PirateHat
+            UniversalHeroCosmetic.PirateHat,
+            UniversalHeroCosmetic.AstronautHelmet,
+            UniversalHeroCosmetic.PlagueDoctorMask,
+            UniversalHeroCosmetic.SamuraiKabuto,
+            UniversalHeroCosmetic.CyberKitsuneMask,
+            UniversalHeroCosmetic.AnubisJackalHead,
+            UniversalHeroCosmetic.DragoncallerHelm,
+            UniversalHeroCosmetic.CelestialArchangelHalo,
+            UniversalHeroCosmetic.InfernalDemonSkull,
+            UniversalHeroCosmetic.DiamondEmperorCrown,
+            UniversalHeroCosmetic.SingularityBlackHoleHead
         };
 
         private readonly List<RendererState> baseRenderers=new();

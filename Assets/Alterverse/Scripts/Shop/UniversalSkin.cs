@@ -25,7 +25,17 @@ namespace Alterverse.Shop
         VikingHelm=17,
         ChefHat=18,
         PirateHat=19,
-        DemonWings=20
+        DemonWings=20,
+        AstronautHelmet=21,
+        SamuraiKabuto=22,
+        PlagueDoctorMask=23,
+        AnubisJackalHead=24,
+        CyberKitsuneMask=25,
+        InfernalDemonSkull=26,
+        CelestialArchangelHalo=27,
+        DragoncallerHelm=28,
+        DiamondEmperorCrown=29,
+        SingularityBlackHoleHead=30
     }
 
     /// <summary>Account ownership, one exclusive cosmetic slot per hero. Legacy keys are retained.</summary>
