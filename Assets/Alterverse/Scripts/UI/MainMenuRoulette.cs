@@ -108,15 +108,27 @@ namespace Alterverse.UI
         private GUIStyle rouletteCardHeaderStyle;
         private GUIStyle rouletteHistoryBadgeStyle;
 
+        private static int CryptoRange(int minInclusive, int maxExclusive)
+        {
+            if (maxExclusive <= minInclusive) return minInclusive;
+            return System.Security.Cryptography.RandomNumberGenerator.GetInt32(minInclusive, maxExclusive);
+        }
+
+        private static float CryptoRangeFloat(float minInclusive, float maxInclusive)
+        {
+            uint u = (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MinValue, int.MaxValue);
+            float t = u / (float)uint.MaxValue;
+            return minInclusive + (maxInclusive - minInclusive) * t;
+        }
+
         private void EnsureRouletteInitialized()
         {
             if (rouletteInitialized) return;
             rouletteInitialized = true;
-            System.Random rng = new System.Random(Environment.TickCount ^ 0x5F3759DF);
             rouletteHistory.Clear();
             for (int i = 0; i < 100; i++)
-                rouletteHistory.Add(rng.Next(0, RouletteWheel.Length));
-            rouletteScrollSlot = rng.Next(0, RouletteWheel.Length);
+                rouletteHistory.Add(CryptoRange(0, RouletteWheel.Length));
+            rouletteScrollSlot = CryptoRange(0, RouletteWheel.Length);
             StartRouletteCountdown(Time.unscaledTime);
         }
 
@@ -124,15 +136,15 @@ namespace Alterverse.UI
         {
             roulettePhase = RoulettePhase.Countdown;
             roulettePhaseStartedAt = now;
-            simCountRed = UnityEngine.Random.Range(1, 4);
-            simAmountRed = simCountRed * UnityEngine.Random.Range(2, 12);
-            simCountGreen = UnityEngine.Random.Range(2, 7);
-            simAmountGreen = simCountGreen * UnityEngine.Random.Range(1, 6);
-            simCountBlack = UnityEngine.Random.Range(1, 4);
-            simAmountBlack = simCountBlack * UnityEngine.Random.Range(2, 12);
-            simCountBait = UnityEngine.Random.Range(1, 5);
-            simAmountBait = simCountBait * UnityEngine.Random.Range(1, 8);
-            nextSimBetAt = now + UnityEngine.Random.Range(0.45f, 1.15f);
+            simCountRed = CryptoRange(1, 4);
+            simAmountRed = simCountRed * CryptoRange(2, 12);
+            simCountGreen = CryptoRange(2, 7);
+            simAmountGreen = simCountGreen * CryptoRange(1, 6);
+            simCountBlack = CryptoRange(1, 4);
+            simAmountBlack = simCountBlack * CryptoRange(2, 12);
+            simCountBait = CryptoRange(1, 5);
+            simAmountBait = simCountBait * CryptoRange(1, 8);
+            nextSimBetAt = now + CryptoRangeFloat(0.45f, 1.15f);
         }
 
         private void UpdateRouletteSimulation(float now)
@@ -147,9 +159,9 @@ namespace Alterverse.UI
 
                 if (now >= nextSimBetAt && elapsed < RouletteCountdownSeconds - 0.3f)
                 {
-                    nextSimBetAt = now + UnityEngine.Random.Range(0.45f, 1.25f);
-                    int pick = UnityEngine.Random.Range(0, 4);
-                    int add = UnityEngine.Random.Range(2, 18);
+                    nextSimBetAt = now + CryptoRangeFloat(0.45f, 1.25f);
+                    int pick = CryptoRange(0, 4);
+                    int add = CryptoRange(2, 18);
                     if (pick == 0) { simCountRed++; simAmountRed += add; }
                     else if (pick == 1) { simCountGreen++; simAmountGreen += Mathf.Max(1, add / 2); }
                     else if (pick == 2) { simCountBlack++; simAmountBlack += add; }
@@ -160,14 +172,15 @@ namespace Alterverse.UI
                 {
                     roulettePhase = RoulettePhase.Spinning;
                     roulettePhaseStartedAt = now;
-                    rouletteWinningIndex = UnityEngine.Random.Range(0, RouletteWheel.Length);
+                    // Cryptographically secure CSPRNG draw independent of bets, timing, or previous spins
+                    rouletteWinningIndex = CryptoRange(0, RouletteWheel.Length);
                     rouletteSpinStartSlot = rouletteScrollSlot;
 
                     // Spin 5 to 7 full revolutions plus exact landing offset with slight sub-tile jitter
-                    int fullLoops = UnityEngine.Random.Range(5, 8);
+                    int fullLoops = CryptoRange(5, 8);
                     float currentMod = Mathf.Repeat(rouletteSpinStartSlot, RouletteWheel.Length);
                     float deltaSlots = (rouletteWinningIndex - currentMod + RouletteWheel.Length) % RouletteWheel.Length;
-                    float jitter = UnityEngine.Random.Range(-0.26f, 0.26f);
+                    float jitter = CryptoRangeFloat(-0.26f, 0.26f);
                     rouletteSpinTargetSlot = rouletteSpinStartSlot + fullLoops * RouletteWheel.Length + deltaSlots + jitter;
                     rouletteLastTickSlot = Mathf.FloorToInt(rouletteSpinStartSlot);
                     rouletteStatusBanner = "";

@@ -16,7 +16,7 @@ namespace Alterverse.Characters
             if (slot == 1)
             {
                 // W: Cryo Bastion (Self + nearby allies glacial shield)
-                if (self.TemporaryShield > 5f && WoundedAlly(NewHeroesBalance.KryosBastionRadius, true) == null) return false;
+                if (self.TemporaryShield >= NewHeroesBalance.KryosBastionSelfShield - 5f && WoundedAlly(NewHeroesBalance.KryosBastionRadius, true) == null) return false;
                 HeroCombatAudio.Cast(gameObject, 1);
                 self.AddShield(NewHeroesBalance.KryosBastionSelfShield, NewHeroesBalance.KryosBastionSelfShieldSeconds, false);
                 HeroSkillVfx.Support(gameObject, self, true, NewHeroesBalance.KryosBastionSelfShieldSeconds);

@@ -30,11 +30,14 @@ namespace Alterverse.Visuals
 
         private readonly Data data;
         private readonly Transform[] bones;
+        private readonly Vector3[] restPositions;
+        private readonly Quaternion[] restRotations;
         private readonly bool[] upperBody;
 
         internal GameObject Root { get; }
         internal Clip[] Clips => data.clips;
         internal string[] MaterialNames => data.materials;
+        internal Transform[] Bones => bones;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
@@ -49,9 +52,13 @@ namespace Alterverse.Visuals
             this.data = data;
             Root = root;
             this.bones = bones;
+            restPositions = new Vector3[bones.Length];
+            restRotations = new Quaternion[bones.Length];
             upperBody = new bool[bones.Length];
             for (int i = 0; i < bones.Length; i++)
             {
+                restPositions[i] = V(data.bones[i].pose);
+                restRotations[i] = Q(data.bones[i].pose);
                 int parent = data.bones[i].parent;
                 upperBody[i] = data.bones[i].name == "Chest" || (parent >= 0 && upperBody[parent]);
             }
@@ -132,7 +139,7 @@ namespace Alterverse.Visuals
             if (!Load(folder)) return null;
             var d = dataCache[folder];
             var m = meshCache[folder];
-            var root = new GameObject(folder + "_AuthoredModel");
+            var root = new GameObject(folder.ToUpperInvariant() + "_AuthoredModel");
             root.layer = parent.gameObject.layer;
             root.transform.SetParent(parent, false);
             var bones = new Transform[d.bones.Length];
@@ -154,6 +161,16 @@ namespace Alterverse.Visuals
             skin.localBounds = new Bounds(new Vector3(0, 1.5f, 0), Vector3.one * 6f);
             skin.sharedMaterials = new Material[d.materials.Length];
             return new AuthoredRigModel(d, root, bones);
+        }
+
+        internal void ResetToBindPose()
+        {
+            for (int i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == null) continue;
+                bones[i].localPosition = restPositions[i];
+                bones[i].localRotation = restRotations[i];
+            }
         }
 
         internal void Sample(Clip clip, float seconds, bool upperBodyOnly = false)
@@ -181,18 +198,43 @@ namespace Alterverse.Visuals
 
         private readonly Dictionary<string, AuthoredRigModel.Clip> clips = new();
         private AuthoredRigModel model;
-        private Transform visualRoot, gatlingMuzzle, grenadeMuzzle, heavyContact, vfxCore;
+        private Transform visualRoot, modelTransform, gatlingMuzzle, grenadeMuzzle, heavyContact, vfxCore;
         private Vector3 basePosition;
         private HeroMotor motor;
+        private HeroLocomotion locomotion;
         private Health health;
         private HeroIdentity identity;
         private CoopHeroSlot replicaSlot;
         private readonly HeroPresentationBuffer presentation = new();
-        private Vector3 lastPosition, snapshotPosition, smoothPlanarVelocity;
-        private bool hasLastPosition, hasSnapshotPosition, wasDead, firing;
-        private float fireHoldUntil, oneShotUntil, oneShotDuration, displayedSpeed, walkTime;
-        private string activeOneShot;
+        private Vector3 lastPosition, snapshotPosition, smoothPlanarVelocity, displayedTravelDirection;
+        private bool hasLastPosition, hasSnapshotPosition, wasDead;
+        private float displayedSpeed, walkTime, gaitPhase, locomotionWeight, runBlend;
+        private float previousHeading, smoothedBank, leanPitch;
         private Material[] materials;
+
+        // Skeletal joints for fluid locomotion v2 + dynamic combat choreography
+        private Transform rootBone, pelvisBone, chestBone, headBone;
+        private Transform shoulderL, upperArmL, weaponL;
+        private Transform shoulderR, upperArmR, weaponR;
+        private Vector3 pelvisRestLocalPos;
+        private readonly Transform[] legBones = new Transform[6];
+        private readonly Quaternion[] legAnatomicalOffset = new Quaternion[6];
+        private readonly Quaternion[] legSampledPose = new Quaternion[6];
+        private readonly LocomotionAnimationLibrary.Clip[] locoClips = new LocomotionAnimationLibrary.Clip[5];
+        private readonly float[] locoWeights = new float[5];
+        private readonly float[] locoStrides = new float[5];
+        private float legLength = 0.95f;
+        private bool locoReady;
+
+        // Combat action state (-1 = none, 0 = Basic, 1 = Q, 2 = W, 3 = E, 4 = R)
+        private int activeAction = -1;
+        private int basicSerial;
+        private float actionStarted = -100f;
+        private float actionDuration;
+        private float actionContact;
+        private float hitStarted = -100f;
+        private float hitUntil = -100f;
+        private float hitSide;
 
         private bool RemoteReplica => replicaSlot != null && CoopAuthority.Active &&
             !CoopAuthority.LocalHasServerAuthority && !replicaSlot.IsLocalHuman;
@@ -240,7 +282,7 @@ namespace Alterverse.Visuals
             {
                 PresentedPosition = lastPosition = position;
                 PresentedRotation = rotation;
-                displayedSpeed = walkTime = 0f;
+                displayedSpeed = walkTime = locomotionWeight = 0f;
             }
         }
 
@@ -252,7 +294,10 @@ namespace Alterverse.Visuals
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { enabled = false; return; }
             identity = GetComponent<HeroIdentity>();
             motor = GetComponent<HeroMotor>();
+            locomotion = GetComponent<HeroLocomotion>();
+            if (health != null) health.Damaged -= OnDamaged;
             health = GetComponent<Health>();
+            if (health != null) health.Damaged += OnDamaged;
             replicaSlot = GetComponent<CoopHeroSlot>();
             if (visualRoot != null && model != null) return;
 
@@ -273,29 +318,150 @@ namespace Alterverse.Visuals
             string folder = hero == HeroId.Kryos ? "Kryos" : "Solaris";
             model = AuthoredRigModel.Create(folder, visualRoot);
             if (model == null) return;
+            modelTransform = model.Root.transform;
 
             ConfigureMaterials(model.Root, hero);
-            gatlingMuzzle = FindDeep(model.Root.transform, "socket_gatling_muzzle");
-            grenadeMuzzle = FindDeep(model.Root.transform, "socket_grenade_muzzle");
-            heavyContact = FindDeep(model.Root.transform, "socket_heavy_contact");
-            vfxCore = FindDeep(model.Root.transform, "socket_vfx_core");
+            gatlingMuzzle = FindDeep(modelTransform, "socket_gatling_muzzle");
+            grenadeMuzzle = FindDeep(modelTransform, "socket_grenade_muzzle");
+            heavyContact = FindDeep(modelTransform, "socket_heavy_contact");
+            vfxCore = FindDeep(modelTransform, "socket_vfx_core");
 
             clips.Clear();
             foreach (var clip in model.Clips)
                 if (clip != null && !string.IsNullOrEmpty(clip.name))
                     clips[clip.name] = clip;
 
+            InitializeLocomotionAndCombatRig();
             GroundedIdle();
             GetComponent<OriginalWeaponColorwayState>()?.Sync(identity);
         }
 
+        private void InitializeLocomotionAndCombatRig()
+        {
+            if (model == null || modelTransform == null) return;
+            model.ResetToBindPose();
+
+            rootBone = FindDeep(modelTransform, "Root");
+            pelvisBone = FindDeep(modelTransform, "Pelvis");
+            chestBone = FindDeep(modelTransform, "Chest");
+            headBone = FindDeep(modelTransform, "Head");
+            shoulderL = FindDeep(modelTransform, "Shoulder.L");
+            upperArmL = FindDeep(modelTransform, "UpperArm.L");
+            weaponL = FindDeep(modelTransform, "Weapon.L");
+            shoulderR = FindDeep(modelTransform, "Shoulder.R");
+            upperArmR = FindDeep(modelTransform, "UpperArm.R");
+            weaponR = FindDeep(modelTransform, "Weapon.R");
+
+            if (pelvisBone != null) pelvisRestLocalPos = pelvisBone.localPosition;
+
+            string[] legNames = { "Thigh.L", "Shin.L", "Foot.L", "Thigh.R", "Shin.R", "Foot.R" };
+            for (int i = 0; i < 6; i++)
+            {
+                legBones[i] = FindDeep(modelTransform, legNames[i]);
+                if (legBones[i] == null) return;
+            }
+
+            legLength = (Vector3.Distance(legBones[0].position, legBones[1].position) +
+                         Vector3.Distance(legBones[1].position, legBones[2].position) +
+                         Vector3.Distance(legBones[3].position, legBones[4].position) +
+                         Vector3.Distance(legBones[4].position, legBones[5].position)) * 0.5f;
+            if (legLength < 0.05f) legLength = 0.95f;
+
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 along = (i == 2 || i == 5)
+                    ? modelTransform.forward - modelTransform.up * 0.3f
+                    : legBones[i + 1].position - legBones[i].position;
+                Quaternion frame = CombatAnimationLibrary.Frame(modelTransform.InverseTransformDirection(along), Vector3.forward);
+                legAnatomicalOffset[i] = Quaternion.Inverse(frame) * Quaternion.Inverse(modelTransform.rotation) * legBones[i].rotation;
+            }
+
+            if (LocomotionAnimationLibrary.Ready)
+            {
+                string[] clipNames = { "walk", "run", "left", "right", "back" };
+                bool allFound = true;
+                for (int i = 0; i < 5; i++)
+                {
+                    locoClips[i] = LocomotionAnimationLibrary.Find(clipNames[i]);
+                    if (locoClips[i] == null) allFound = false;
+                }
+                if (allFound)
+                {
+                    CalibrateLocomotionStrides();
+                    locoReady = true;
+                    Debug.Log("DF: locomotion v2 coherent native FK active on " +
+                        (identity != null ? identity.DisplayName : name) +
+                        " (Quaternius walk/sprint, directional CC0 steps; native stride/sole/pelvis).", this);
+                }
+            }
+        }
+
+        private void CalibrateLocomotionStrides()
+        {
+            var rest = new Quaternion[6];
+            for (int b = 0; b < 6; b++) rest[b] = legBones[b].localRotation;
+            Vector3[] directions = { Vector3.forward, Vector3.forward, -Vector3.right, Vector3.right, -Vector3.forward };
+            try
+            {
+                for (int c = 0; c < 5; c++)
+                {
+                    int count = locoClips[c].frames - 1;
+                    var samples = new float[count * 2];
+                    Vector3 along = modelTransform.rotation * directions[c];
+                    for (int f = 0; f < count; f++)
+                    {
+                        float phase = (float)f / count;
+                        for (int b = 0; b < 6; b++)
+                            legBones[b].rotation = modelTransform.rotation * locoClips[c].Rotation(b, phase) * legAnatomicalOffset[b];
+                        for (int s = 0; s < 2; s++)
+                            samples[f * 2 + s] = Vector3.Dot(legBones[s * 3 + 2].position - legBones[s * 3].position, along);
+                    }
+                    var distances = new List<float>();
+                    for (int f = 0; f < count; f++)
+                    {
+                        int next = (f + 1) % count;
+                        for (int s = 0; s < 2; s++)
+                        {
+                            if (locoClips[c].Contact(s, (float)f / count) >= 0.5f &&
+                                locoClips[c].Contact(s, (float)next / count) >= 0.5f)
+                            {
+                                float d = -(samples[next * 2 + s] - samples[f * 2 + s]) * count;
+                                if (d > legLength * 0.1f) distances.Add(d);
+                            }
+                        }
+                    }
+                    distances.Sort();
+                    locoStrides[c] = distances.Count > 0 ? distances[distances.Count / 2] : legLength * locoClips[c].stride;
+                }
+            }
+            finally
+            {
+                for (int b = 0; b < 6; b++) legBones[b].localRotation = rest[b];
+            }
+        }
+
+        private void OnDamaged(float applied, float absorbed, GameObject source)
+        {
+            if (applied <= 0f && absorbed <= 0f) return;
+            hitStarted = Time.time;
+            hitUntil = Time.time + 0.34f;
+            hitSide = 0f;
+            if (source != null)
+            {
+                Vector3 localSource = transform.InverseTransformPoint(source.transform.position);
+                hitSide = Mathf.Abs(localSource.x) < 0.05f ? 0f : Mathf.Sign(localSource.x);
+            }
+        }
+
         private void GroundedIdle()
         {
-            activeOneShot = null;
-            oneShotUntil = fireHoldUntil = walkTime = displayedSpeed = 0f;
-            firing = false;
+            activeAction = -1;
+            actionStarted = -100f;
+            walkTime = displayedSpeed = locomotionWeight = runBlend = gaitPhase = smoothedBank = leanPitch = 0f;
             lastPosition = transform.position;
             hasLastPosition = true;
+            displayedTravelDirection = transform.forward;
+            previousHeading = transform.eulerAngles.y;
             presentation.Clear();
             PresentedPosition = transform.position;
             PresentedRotation = transform.rotation;
@@ -304,7 +470,8 @@ namespace Alterverse.Visuals
                 visualRoot.localPosition = basePosition;
                 visualRoot.localRotation = Quaternion.identity;
             }
-            Sample("Idle", 0f, true);
+            model?.ResetToBindPose();
+            ApplyStandingGuard(0f);
         }
 
         private void ConfigureMaterials(GameObject instance, HeroId hero)
@@ -345,7 +512,6 @@ namespace Alterverse.Visuals
                 for (int x = 0; x < size; x++)
                 {
                     float u = x / (float)size;
-                    // Hexagonal micro-weave + brushed armor seam normal map
                     float hexX = Mathf.Sin((u * 24f + (y & 1) * 0.5f) * Mathf.PI * 2f) * 0.14f;
                     float hexY = Mathf.Cos(v * 24f * Mathf.PI * 2f) * 0.14f;
                     float seamX = (x % 64 == 0) ? 0.32f : (x % 64 == 1) ? -0.32f : 0f;
@@ -440,7 +606,6 @@ namespace Alterverse.Visuals
             }
             else
             {
-                // Mechanism_Graphite / Undersuit
                 baseCol = kryos ? new Color(0.06f, 0.11f, 0.18f) : new Color(0.09f, 0.06f, 0.08f);
                 metallic = 0.42f;
                 smoothness = 0.46f;
@@ -485,33 +650,45 @@ namespace Alterverse.Visuals
         private void TriggerBasic()
         {
             EnsureBuilt();
-            fireHoldUntil = Time.time + 0.34f;
-            if (!firing)
-            {
-                firing = true;
-                TriggerOneShot("Fire_Loop", 0.28f);
-            }
+            bool kryos = identity != null && identity.Hero == HeroId.Kryos;
+            basicSerial++;
+            activeAction = 0;
+            actionStarted = Time.time;
+            actionContact = kryos ? NewHeroesBalance.KryosBasicWindup : NewHeroesBalance.SolarisBasicWindup;
+            actionDuration = kryos ? 0.56f : 0.46f;
         }
 
         private void TriggerSkill(int slot)
         {
             EnsureBuilt();
-            if (slot == 0) TriggerOneShot("Grenade", 0.52f);
-            else if (slot == 1) TriggerOneShot("Heavy_Ram", 0.62f);
-            else if (slot == 2) TriggerOneShot("Heavy_Ram", 0.48f);
-            else if (slot == 3) TriggerOneShot("Ultimate", 0.95f);
-        }
-
-        private void TriggerOneShot(string name, float fallbackSeconds)
-        {
-            activeOneShot = name;
-            oneShotDuration = clips.TryGetValue(name, out var clip) && clip != null ? Mathf.Max(0.15f, clip.length) : fallbackSeconds;
-            oneShotUntil = Time.time + oneShotDuration;
+            bool kryos = identity != null && identity.Hero == HeroId.Kryos;
+            activeAction = Mathf.Clamp(slot + 1, 1, 4);
+            actionStarted = Time.time;
+            if (slot == 0)
+            {
+                actionContact = kryos ? NewHeroesBalance.KryosCleaveWindup : NewHeroesBalance.SolarisLanceWindup;
+                actionDuration = kryos ? 0.64f : 0.54f;
+            }
+            else if (slot == 1)
+            {
+                actionContact = kryos ? 0.14f : 0.25f;
+                actionDuration = kryos ? 0.58f : 0.64f;
+            }
+            else if (slot == 2)
+            {
+                actionContact = kryos ? NewHeroesBalance.KryosRushWindup : 0.10f;
+                actionDuration = kryos ? 0.54f : 0.44f;
+            }
+            else
+            {
+                actionContact = kryos ? NewHeroesBalance.KryosZeroWindup : 0.35f;
+                actionDuration = kryos ? 0.96f : 0.92f;
+            }
         }
 
         private void LateUpdate()
         {
-            if (model == null) return;
+            if (model == null || modelTransform == null) return;
             float now = health == null ? Time.unscaledTime : Time.time;
             float dt = Mathf.Max(0.001f, health == null ? Time.unscaledDeltaTime : Time.deltaTime);
 
@@ -522,23 +699,21 @@ namespace Alterverse.Visuals
             PresentedPosition = presented;
             PresentedRotation = rotation;
 
-            if (visualRoot != null)
-            {
-                visualRoot.localPosition = basePosition + transform.InverseTransformVector(presented - transform.position);
-                visualRoot.rotation = rotation;
-            }
-
             bool dead = health != null && health.IsDead;
             if (dead)
             {
                 if (!wasDead)
                 {
                     wasDead = true;
-                    oneShotDuration = clips.TryGetValue("Death", out var d) ? d.length : 1.5f;
-                    oneShotUntil = now + oneShotDuration;
+                    actionStarted = now;
+                    actionDuration = clips.TryGetValue("Death", out var d) ? d.length : 1.5f;
                 }
-                float elapsed = oneShotDuration - Mathf.Max(0f, oneShotUntil - now);
-                Sample("Death", elapsed, false);
+                if (visualRoot != null)
+                {
+                    visualRoot.localPosition = basePosition + transform.InverseTransformVector(presented - transform.position);
+                    visualRoot.rotation = rotation;
+                }
+                Sample("Death", Mathf.Max(0f, now - actionStarted), false);
                 return;
             }
             if (wasDead)
@@ -547,20 +722,386 @@ namespace Alterverse.Visuals
                 GroundedIdle();
             }
 
-            Vector3 velocity = ResolvePlanarVelocity(presented, dt);
-            float speed = new Vector2(velocity.x, velocity.z).magnitude;
-            displayedSpeed = RemoteReplica ? Mathf.Lerp(displayedSpeed, speed, 1f - Mathf.Exp(-12f * dt)) : speed;
-            if (firing && Time.time >= fireHoldUntil) firing = false;
-
-            bool moving = displayedSpeed * displayedSpeed > 0.15f;
             walkTime += dt;
-            if (moving) Sample("Walk", walkTime, true);
-            else Sample("Idle", walkTime, true);
+            Vector3 velocity = ResolvePlanarVelocity(presented, dt);
+            float rawSpeed = new Vector2(velocity.x, velocity.z).magnitude;
+            displayedSpeed = Mathf.Lerp(displayedSpeed, rawSpeed, 1f - Mathf.Exp(-16f * dt));
 
-            if (Time.time < oneShotUntil && !string.IsNullOrEmpty(activeOneShot))
-                Sample(activeOneShot, oneShotDuration - (oneShotUntil - Time.time), false, moving);
-            else if (firing)
-                Sample("Fire_Loop", walkTime, true, moving);
+            float maxRunSpeed = locomotion != null ? Mathf.Max(3.5f, locomotion.RunningSpeed) : 5.2f;
+            bool dashing = locomotion != null && locomotion.IsDashing;
+            bool moving = displayedSpeed > 0.08f || dashing;
+
+            if (velocity.sqrMagnitude > 0.01f)
+                displayedTravelDirection = Vector3.Slerp(displayedTravelDirection, velocity.normalized, 1f - Mathf.Exp(-18f * dt));
+            else
+                displayedTravelDirection = Vector3.Slerp(displayedTravelDirection, rotation * Vector3.forward, 1f - Mathf.Exp(-10f * dt));
+
+            float targetLocoWeight = dashing ? 0.35f : Mathf.Clamp01((displayedSpeed - 0.05f) / (maxRunSpeed * 0.38f));
+            locomotionWeight = Mathf.MoveTowards(locomotionWeight, targetLocoWeight, dt * (targetLocoWeight > locomotionWeight ? 7.5f : 5.5f));
+            runBlend = Mathf.Clamp01((displayedSpeed - maxRunSpeed * 0.42f) / (maxRunSpeed * 0.52f));
+
+            // Turn rate banking & forward acceleration lean like Zhaev / HeroVisualMotion
+            float heading = rotation.eulerAngles.y;
+            float turnRate = Mathf.DeltaAngle(previousHeading, heading) / dt;
+            previousHeading = heading;
+            float targetBank = moving ? Mathf.Clamp(-turnRate * 0.032f, -9.5f, 9.5f) * locomotionWeight : 0f;
+            smoothedBank = Mathf.Lerp(smoothedBank, targetBank, 1f - Mathf.Exp(-12f * dt));
+            float targetLean = dashing ? 14f : locomotionWeight * Mathf.Lerp(3.5f, 8.5f, runBlend);
+            leanPitch = Mathf.Lerp(leanPitch, targetLean, 1f - Mathf.Exp(-12f * dt));
+
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = basePosition + transform.InverseTransformVector(presented - transform.position);
+                visualRoot.rotation = rotation * Quaternion.Euler(leanPitch, 0f, smoothedBank);
+            }
+
+            // Start each frame from clean rest pose, then layer standing guard -> Quaternius/CC0 directional legs -> Upper-body gait -> Combat action -> Hit flinch
+            model.ResetToBindPose();
+            ApplyStandingGuard(walkTime);
+
+            if (locomotionWeight > 0.002f)
+            {
+                ApplyDirectionalLocomotion(dt, rotation);
+            }
+
+            if (activeAction >= 0)
+            {
+                float age = now - actionStarted;
+                if (age >= 0f && age < actionDuration)
+                    ApplyCombatActionPose(activeAction, age);
+                else
+                    activeAction = -1;
+            }
+
+            if (now < hitUntil && hitUntil > hitStarted)
+            {
+                float ht = Mathf.Clamp01((now - hitStarted) / Mathf.Max(0.01f, hitUntil - hitStarted));
+                float pulse = Mathf.Sin(ht * Mathf.PI) * (1f - ht * 0.45f);
+                if (chestBone != null)
+                    RotateWorld(chestBone, -11f * pulse, hitSide * 14f * pulse, -hitSide * 7f * pulse);
+                if (headBone != null)
+                    RotateWorld(headBone, -7f * pulse, -hitSide * 8f * pulse, 0f);
+            }
+        }
+
+        private void ApplyStandingGuard(float t)
+        {
+            bool kryos = identity != null && identity.Hero == HeroId.Kryos;
+            float breath = Mathf.Sin(t * 2.2f);
+            float sway = Mathf.Cos(t * 1.4f);
+
+            if (pelvisBone != null)
+                pelvisBone.localPosition = pelvisRestLocalPos + new Vector3(0f, breath * 0.012f, 0f);
+
+            if (kryos)
+            {
+                // Kryos Vane: Glacial Vanguard Tank ready guard — Aegis shield angled forward-left, Frost Halberd poised right
+                if (chestBone != null) RotateWorld(chestBone, 3.5f + breath * 1.4f, -10f + sway * 1.2f, 0f);
+                if (headBone != null) RotateWorld(headBone, -2f - breath * 0.8f, 10f - sway * 1.0f, 0f);
+                if (upperArmL != null) RotateWorld(upperArmL, -22f + breath * 1.5f, 18f, -12f);
+                if (weaponL != null) RotateWorld(weaponL, -18f, 22f, 0f);
+                if (upperArmR != null) RotateWorld(upperArmR, -14f - breath * 1.5f, -12f, 14f);
+                if (weaponR != null) RotateWorld(weaponR, -16f, -6f, 6f);
+            }
+            else
+            {
+                // Pyra Solaris: Solar Artillery Battle-Mage agile caster guard
+                if (chestBone != null) RotateWorld(chestBone, 2.5f + breath * 1.6f, 6f + sway * 1.5f, 0f);
+                if (headBone != null) RotateWorld(headBone, -1.5f - breath * 0.9f, -6f - sway * 1.2f, 0f);
+                if (upperArmL != null) RotateWorld(upperArmL, -16f + breath * 2.0f, -10f, -14f);
+                if (weaponL != null) RotateWorld(weaponL, -14f, 6f, -6f);
+                if (upperArmR != null) RotateWorld(upperArmR, -18f - breath * 2.0f, 10f, 14f);
+                if (weaponR != null) RotateWorld(weaponR, -14f, -6f, 6f);
+            }
+        }
+
+        private void ApplyDirectionalLocomotion(float dt, Quaternion worldRotation)
+        {
+            Vector3 localDir = Quaternion.Inverse(worldRotation) * displayedTravelDirection;
+            float forward = Mathf.Max(0f, localDir.z);
+            float back = Mathf.Max(0f, -localDir.z);
+            float left = Mathf.Max(0f, -localDir.x);
+            float right = Mathf.Max(0f, localDir.x);
+            float sum = forward + back + left + right;
+            if (sum < 0.001f) { forward = sum = 1f; back = left = right = 0f; }
+
+            locoWeights[0] = (forward / sum) * (1f - runBlend);
+            locoWeights[1] = (forward / sum) * runBlend;
+            locoWeights[2] = left / sum;
+            locoWeights[3] = right / sum;
+            locoWeights[4] = back / sum;
+
+            float stride = 0f;
+            if (locoReady)
+            {
+                for (int i = 0; i < 5; i++) stride += locoStrides[i] * locoWeights[i];
+            }
+            if (stride < 0.35f) stride = legLength * Mathf.Lerp(1.10f, 1.68f, runBlend);
+
+            gaitPhase = Mathf.Repeat(gaitPhase + (displayedSpeed / stride) * dt * Mathf.PI * 2f, Mathf.PI * 2f);
+            float normalizedPhase = Mathf.Repeat(gaitPhase / (Mathf.PI * 2f), 1f);
+
+            if (locoReady)
+            {
+                float total = 0f;
+                float pelvisOffsetNorm = 0f;
+                for (int c = 0; c < 5; c++)
+                {
+                    float w = locoWeights[c];
+                    if (w <= 0.00001f) continue;
+                    float blend = w / (total + w);
+                    for (int b = 0; b < 6; b++)
+                    {
+                        Quaternion rot = locoClips[c].Rotation(b, normalizedPhase);
+                        legSampledPose[b] = total == 0f ? rot : Quaternion.Slerp(legSampledPose[b], rot, blend);
+                    }
+                    float srcLen = Mathf.Max(0.1f, locoClips[c].sourceLegLength);
+                    float mean = locoClips[c].pelvisMean;
+                    float h = mean + Mathf.Clamp(locoClips[c].PelvisHeight(normalizedPhase) - mean, -srcLen * 0.055f, srcLen * 0.055f);
+                    pelvisOffsetNorm += (h / srcLen) * w;
+                    total += w;
+                }
+
+                for (int b = 0; b < 6; b++)
+                {
+                    Quaternion targetRot = modelTransform.rotation * legSampledPose[b] * legAnatomicalOffset[b];
+                    legBones[b].rotation = Quaternion.Slerp(legBones[b].rotation, targetRot, locomotionWeight);
+                }
+
+                if (pelvisBone != null)
+                {
+                    float bounce = Mathf.Sin(gaitPhase * 2f) * 0.032f * Mathf.Lerp(0.75f, 1.25f, runBlend);
+                    pelvisBone.position += Vector3.up * ((pelvisOffsetNorm * legLength * 0.55f + bounce) * locomotionWeight);
+                }
+            }
+            else if (clips.TryGetValue(runBlend > 0.45f ? "Run" : "Walk", out var fallbackClip))
+            {
+                model.Sample(fallbackClip, walkTime % Mathf.Max(0.1f, fallbackClip.length), false);
+            }
+
+            // Upper-body counter-rotation, hip twist, chest roll & arm stride swing (like Zhaev / HeroUpperBodyGait)
+            HeroId hero = identity != null ? identity.Hero : HeroId.Solaris;
+            float actionMask = activeAction >= 0 ? 0.20f : 1f;
+            HeroUpperBodyGait.Pose gait = HeroUpperBodyGait.Sample(
+                hero == HeroId.Kryos ? HeroId.Veyr : HeroId.Veyr,
+                gaitPhase,
+                locomotionWeight * actionMask,
+                runBlend,
+                localDir.z,
+                localDir.x);
+
+            float bodyScale = hero == HeroId.Kryos ? 1.15f : 1.30f;
+            if (pelvisBone != null)
+                RotateWorld(pelvisBone, 0f, gait.hipYaw * bodyScale, 0f);
+            if (chestBone != null)
+                RotateWorld(chestBone, gait.chestPitch * bodyScale, gait.chestYaw * bodyScale * 1.25f, gait.chestRoll * bodyScale);
+            if (headBone != null)
+                RotateWorld(headBone, -gait.chestPitch * 0.45f, gait.neckYaw * bodyScale, -gait.chestRoll * 0.4f);
+
+            float armSwingScale = hero == HeroId.Kryos ? 1.35f : 1.65f;
+            float leftShieldMask = hero == HeroId.Kryos ? 0.72f : 1.0f;
+            if (upperArmL != null)
+                RotateWorld(upperArmL, gait.leftShoulder * armSwingScale * leftShieldMask, 0f, 0f);
+            if (weaponL != null)
+                RotateWorld(weaponL, -gait.leftElbow * armSwingScale * leftShieldMask, 0f, 0f);
+            if (upperArmR != null)
+                RotateWorld(upperArmR, gait.rightShoulder * armSwingScale, 0f, 0f);
+            if (weaponR != null)
+                RotateWorld(weaponR, -gait.rightElbow * armSwingScale, 0f, 0f);
+        }
+
+        private void ApplyCombatActionPose(int action, float age)
+        {
+            bool kryos = identity != null && identity.Hero == HeroId.Kryos;
+            float contact = Mathf.Max(0.04f, actionContact);
+            float duration = Mathf.Max(contact + 0.08f, actionDuration);
+
+            // 3-phase combat envelope: windup (-0.45..0) -> impact strike (0..+1.0) -> recovery (+1.0..0)
+            float windupEnd = contact * 0.58f;
+            float strikePeak = contact + (duration - contact) * 0.26f;
+            float swing;
+            float envelope;
+            if (age < windupEnd)
+            {
+                float t = CombatMotion.Ease(age / Mathf.Max(0.001f, windupEnd));
+                swing = Mathf.Lerp(0f, -0.52f, t);
+                envelope = t;
+            }
+            else if (age < strikePeak)
+            {
+                float t = CombatMotion.Ease((age - windupEnd) / Mathf.Max(0.001f, strikePeak - windupEnd));
+                swing = Mathf.Lerp(-0.52f, 1.0f, t);
+                envelope = 1f;
+            }
+            else
+            {
+                float t = CombatMotion.Ease((age - strikePeak) / Mathf.Max(0.001f, duration - strikePeak));
+                swing = Mathf.Lerp(1.0f, 0f, t);
+                envelope = 1f - t;
+            }
+
+            if (kryos)
+            {
+                if (action == 0)
+                {
+                    // Kryos Basic: Alternating 3-hit Cryo Halberd Cleave Combo
+                    int combo = basicSerial % 3;
+                    if (combo == 0)
+                    {
+                        // Wide Right-to-Left diagonal Halberd Slash
+                        RotateWorld(chestBone, 14f * swing, -34f * swing, -6f * swing);
+                        RotateWorld(headBone, -6f * swing, 24f * swing, 0f);
+                        RotateWorld(upperArmR, -58f * swing, -46f * swing, 26f * envelope);
+                        RotateWorld(weaponR, -44f * swing, -28f * swing, 18f * swing);
+                        RotateWorld(upperArmL, -16f * envelope, -24f * swing, -18f * envelope);
+                    }
+                    else if (combo == 1)
+                    {
+                        // Reverse Left-to-Right Halberd Rip + Shield Brace
+                        RotateWorld(chestBone, 12f * swing, 30f * swing, 6f * swing);
+                        RotateWorld(headBone, -5f * swing, -20f * swing, 0f);
+                        RotateWorld(upperArmR, -52f * swing, 42f * swing, 22f * envelope);
+                        RotateWorld(weaponR, -38f * swing, 32f * swing, -16f * swing);
+                        RotateWorld(upperArmL, -34f * swing, 26f * swing, -14f * envelope);
+                    }
+                    else
+                    {
+                        // Overhead Crushing Halberd Slam
+                        RotateWorld(chestBone, 24f * swing, -18f * swing, 0f);
+                        RotateWorld(headBone, -12f * swing, 12f * swing, 0f);
+                        RotateWorld(upperArmR, -82f * swing, -12f * swing, 14f * envelope);
+                        RotateWorld(weaponR, -54f * swing, 0f, 0f);
+                        RotateWorld(upperArmL, -24f * envelope, 20f * envelope, -20f * envelope);
+                    }
+                }
+                else if (action == 1)
+                {
+                    // Q: Glacial Cleave — Massive 140-degree frontal Halberd arc
+                    RotateWorld(pelvisBone, 6f * swing, -22f * swing, 0f);
+                    RotateWorld(chestBone, 18f * swing, -44f * swing, -10f * swing);
+                    RotateWorld(headBone, -8f * swing, 32f * swing, 0f);
+                    RotateWorld(upperArmR, -68f * swing, -62f * swing, 32f * envelope);
+                    RotateWorld(weaponR, -52f * swing, -42f * swing, 24f * swing);
+                    RotateWorld(upperArmL, -28f * envelope, -30f * swing, -24f * envelope);
+                }
+                else if (action == 2)
+                {
+                    // W: Cryo Bastion — Lock Aegis Tower Shield front-and-center & raise Halberd banner
+                    float brace = Mathf.Sin(Mathf.Clamp01(age / duration) * Mathf.PI);
+                    RotateWorld(chestBone, -8f * brace, 14f * brace, 0f);
+                    RotateWorld(upperArmL, -54f * brace, 42f * brace, -12f * brace);
+                    RotateWorld(weaponL, -28f * brace, 32f * brace, 0f);
+                    RotateWorld(upperArmR, -64f * brace, -18f * brace, 24f * brace);
+                    RotateWorld(weaponR, -32f * brace, 0f, 0f);
+                }
+                else if (action == 3)
+                {
+                    // E: Frost Rush — Battering-ram shield charge into ice-spike Halberd upward shatter
+                    RotateWorld(chestBone, 24f * envelope, -24f * swing, 0f);
+                    RotateWorld(headBone, -14f * envelope, 16f * swing, 0f);
+                    RotateWorld(upperArmL, -48f * envelope, 34f * envelope, -16f * envelope);
+                    RotateWorld(weaponL, -22f * envelope, 24f * envelope, 0f);
+                    RotateWorld(upperArmR, -62f * swing, -26f * swing, 20f * envelope);
+                    RotateWorld(weaponR, -46f * swing, -18f * swing, 0f);
+                }
+                else if (action == 4)
+                {
+                    // R: Absolute Zero — High windup raise then cataclysmic ground slam at contact
+                    RotateWorld(pelvisBone, 12f * swing, 0f, 0f);
+                    RotateWorld(chestBone, 28f * swing, 0f, 0f);
+                    RotateWorld(headBone, -14f * swing, 0f, 0f);
+                    RotateWorld(upperArmR, -92f * swing, -16f * swing, 26f * envelope);
+                    RotateWorld(weaponR, -62f * swing, 0f, 0f);
+                    RotateWorld(upperArmL, -78f * swing, 16f * swing, -26f * envelope);
+                    RotateWorld(weaponL, -44f * swing, 0f, 0f);
+                }
+            }
+            else
+            {
+                // Pyra Solaris combat animations
+                if (action == 0)
+                {
+                    // Solaris Basic: Alternating Left/Right/Twin Solar Lance Plasma Casts
+                    int combo = basicSerial % 3;
+                    if (combo == 0)
+                    {
+                        RotateWorld(chestBone, 12f * swing, -26f * swing, -5f * swing);
+                        RotateWorld(headBone, -5f * swing, 18f * swing, 0f);
+                        RotateWorld(upperArmR, -66f * swing, 14f * swing, 16f * envelope);
+                        RotateWorld(weaponR, -38f * swing, 8f * swing, 0f);
+                        RotateWorld(upperArmL, 22f * swing, -14f * envelope, -18f * envelope);
+                    }
+                    else if (combo == 1)
+                    {
+                        RotateWorld(chestBone, 12f * swing, 26f * swing, 5f * swing);
+                        RotateWorld(headBone, -5f * swing, -18f * swing, 0f);
+                        RotateWorld(upperArmL, -66f * swing, -14f * swing, -16f * envelope);
+                        RotateWorld(weaponL, -38f * swing, -8f * swing, 0f);
+                        RotateWorld(upperArmR, 22f * swing, 14f * envelope, 18f * envelope);
+                    }
+                    else
+                    {
+                        RotateWorld(chestBone, 18f * swing, 0f, 0f);
+                        RotateWorld(headBone, -8f * swing, 0f, 0f);
+                        RotateWorld(upperArmR, -64f * swing, 12f * swing, 14f * envelope);
+                        RotateWorld(weaponR, -36f * swing, 0f, 0f);
+                        RotateWorld(upperArmL, -64f * swing, -12f * swing, -14f * envelope);
+                        RotateWorld(weaponL, -36f * swing, 0f, 0f);
+                    }
+                }
+                else if (action == 1)
+                {
+                    // Q: Solar Lance — Convergent Twin-Lance Piercing Plasma Beam Thrust
+                    RotateWorld(chestBone, 20f * swing, 0f, 0f);
+                    RotateWorld(headBone, -10f * swing, 0f, 0f);
+                    RotateWorld(upperArmR, -76f * swing, -18f * envelope, 12f * envelope);
+                    RotateWorld(weaponR, -42f * swing, -10f * envelope, 0f);
+                    RotateWorld(upperArmL, -76f * swing, 18f * envelope, -12f * envelope);
+                    RotateWorld(weaponL, -42f * swing, 10f * envelope, 0f);
+                }
+                else if (action == 2)
+                {
+                    // W: Corona Flare — Skyward Solar Invocation & Downward Eruption Snap
+                    RotateWorld(chestBone, 18f * swing, 0f, 0f);
+                    RotateWorld(headBone, -12f * swing, 0f, 0f);
+                    RotateWorld(upperArmR, -84f * swing, 14f * envelope, 28f * envelope);
+                    RotateWorld(weaponR, -48f * swing, 0f, 0f);
+                    RotateWorld(upperArmL, -84f * swing, -14f * envelope, -28f * envelope);
+                    RotateWorld(weaponL, -48f * swing, 0f, 0f);
+                }
+                else if (action == 3)
+                {
+                    // E: Helios Surge — Blazing Solar Dash with Twin-Lance Wing Sweep
+                    float glide = Mathf.Sin(Mathf.Clamp01(age / duration) * Mathf.PI);
+                    RotateWorld(chestBone, 24f * glide, 0f, 0f);
+                    RotateWorld(headBone, -16f * glide, 0f, 0f);
+                    RotateWorld(upperArmR, 48f * glide, 18f * glide, 32f * glide);
+                    RotateWorld(weaponR, 26f * glide, 0f, 0f);
+                    RotateWorld(upperArmL, 48f * glide, -18f * glide, -32f * glide);
+                    RotateWorld(weaponL, 26f * glide, 0f, 0f);
+                }
+                else if (action == 4)
+                {
+                    // R: Supernova — Ascendant Star Channel into Cataclysmic Twin-Lance Detonation
+                    RotateWorld(pelvisBone, 10f * swing, 0f, 0f);
+                    RotateWorld(chestBone, 26f * swing, 0f, 0f);
+                    RotateWorld(headBone, -14f * swing, 0f, 0f);
+                    RotateWorld(upperArmR, -94f * swing, -22f * swing, 36f * envelope);
+                    RotateWorld(weaponR, -56f * swing, 0f, 0f);
+                    RotateWorld(upperArmL, -94f * swing, 22f * swing, -36f * envelope);
+                    RotateWorld(weaponL, -56f * swing, 0f, 0f);
+                }
+            }
+        }
+
+        private void RotateWorld(Transform bone, float pitchRight, float yawUp, float rollForward)
+        {
+            if (bone == null || modelTransform == null) return;
+            Quaternion delta =
+                Quaternion.AngleAxis(yawUp, modelTransform.up) *
+                Quaternion.AngleAxis(pitchRight, modelTransform.right) *
+                Quaternion.AngleAxis(rollForward, modelTransform.forward);
+            bone.rotation = delta * bone.rotation;
         }
 
         private void Sample(string name, float time, bool loop, bool upperBodyOnly = false)
@@ -617,6 +1158,7 @@ namespace Alterverse.Visuals
 
         private void OnDestroy()
         {
+            if (health != null) health.Damaged -= OnDamaged;
             if (materials == null) return;
             foreach (var m in materials) if (m != null) Destroy(m);
         }

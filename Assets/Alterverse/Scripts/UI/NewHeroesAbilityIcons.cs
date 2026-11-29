@@ -36,7 +36,14 @@ namespace Alterverse.UI
             Texture2D[] bank = kryos ? kryosCache : solarisCache;
             if (bank[slot] != null) return bank[slot];
 
-            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false, true)
+            Texture2D resourceIcon = Resources.Load<Texture2D>((kryos ? "Kryos/Icons/" : "Solaris/Icons/") + slot);
+            if (resourceIcon != null)
+            {
+                bank[slot] = resourceIcon;
+                return resourceIcon;
+            }
+
+            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false, false)
             {
                 name = $"DF_{hero}_AbilityIcon_{slot}",
                 filterMode = FilterMode.Bilinear,
@@ -53,7 +60,7 @@ namespace Alterverse.UI
             }
 
             texture.SetPixels(pixels);
-            texture.Apply(false, true);
+            texture.Apply(false, false);
             bank[slot] = texture;
             return texture;
         }
@@ -61,21 +68,22 @@ namespace Alterverse.UI
         private static Color RenderSolaris(int slot, Vector2 uv, int x, int y)
         {
             Vector2 p = (uv - new Vector2(0.5f, 0.5f)) * 2f;
-            float radial = Mathf.Clamp01(1f - p.magnitude * 0.72f);
+            float r = p.magnitude;
+            float radial = Mathf.Clamp01(1f - r * 0.72f);
             Color c = Color.Lerp(SolarVoid, SolarDeep, radial * 0.95f);
 
             // Ember sparks in background
             float spark = Hash(x, y);
-            if (spark > 0.980f)
+            if (spark > 0.982f && r < 0.85f)
             {
-                float s = Mathf.InverseLerp(0.980f, 1f, spark);
+                float s = Mathf.InverseLerp(0.982f, 1f, spark);
                 c = Add(c, Color.Lerp(SolarAmber, PureWhite, s), 0.25f + 0.55f * s);
             }
 
             // Warm corona haze
-            c = Add(c, SolarCrimson, Mathf.Exp(-p.sqrMagnitude * 1.8f) * 0.14f);
+            c = Add(c, SolarCrimson, Mathf.Exp(-p.sqrMagnitude * 2.1f) * 0.16f);
 
-            return slot switch
+            c = slot switch
             {
                 0 => SolarisLance(c, p),
                 1 => SolarisMagmaRift(c, p),
@@ -83,6 +91,13 @@ namespace Alterverse.UI
                 3 => SolarisSupernova(c, p),
                 _ => SolarisBasic(c, p)
             };
+
+            if (slot != 3)
+            {
+                c = GlowRing(c, p, Vector2.zero, 0.88f, 0.016f, 0.055f, SolarAmber, 0.78f);
+                c = GlowRing(c, p, Vector2.zero, 0.88f, 0.006f, 0.022f, SolarGold, 0.65f);
+            }
+            return c;
         }
 
         // Q: Solar Lance — Piercing solar plasma spear & sun halo ring
@@ -170,19 +185,20 @@ namespace Alterverse.UI
         private static Color RenderKryos(int slot, Vector2 uv, int x, int y)
         {
             Vector2 p = (uv - new Vector2(0.5f, 0.5f)) * 2f;
-            float radial = Mathf.Clamp01(1f - p.magnitude * 0.72f);
+            float r = p.magnitude;
+            float radial = Mathf.Clamp01(1f - r * 0.72f);
             Color c = Color.Lerp(CryoVoid, CryoDeep, radial * 0.95f);
 
             float snow = Hash(x + 17, y + 31);
-            if (snow > 0.980f)
+            if (snow > 0.982f && r < 0.85f)
             {
-                float s = Mathf.InverseLerp(0.980f, 1f, snow);
+                float s = Mathf.InverseLerp(0.982f, 1f, snow);
                 c = Add(c, Color.Lerp(CryoIce, PureWhite, s), 0.22f + 0.55f * s);
             }
 
-            c = Add(c, CryoCobalt, Mathf.Exp(-p.sqrMagnitude * 1.8f) * 0.14f);
+            c = Add(c, CryoCobalt, Mathf.Exp(-p.sqrMagnitude * 2.1f) * 0.16f);
 
-            return slot switch
+            c = slot switch
             {
                 0 => KryosGlacialCleave(c, p),
                 1 => KryosBastion(c, p),
@@ -190,6 +206,13 @@ namespace Alterverse.UI
                 3 => KryosAbsoluteZero(c, p),
                 _ => KryosBasic(c, p)
             };
+
+            if (slot != 3)
+            {
+                c = GlowRing(c, p, Vector2.zero, 0.88f, 0.016f, 0.055f, CryoCyan, 0.78f);
+                c = GlowRing(c, p, Vector2.zero, 0.88f, 0.006f, 0.022f, CryoIce, 0.65f);
+            }
+            return c;
         }
 
         // Q: Glacial Cleave — Frost Halberd crescent sweep with ice crystals
@@ -267,14 +290,20 @@ namespace Alterverse.UI
             return c;
         }
 
+        private static float SmoothStep01(float edge0, float edge1, float x)
+        {
+            float t = Mathf.InverseLerp(edge0, Mathf.Max(edge0 + 0.0001f, edge1), x);
+            return t * t * (3f - 2f * t);
+        }
+
         private static Color Shard(Color c, Vector2 p, Vector2 center, float size, float degrees, Color color, float strength)
         {
             float a = degrees * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
             Vector2 d = p - center;
             Vector2 q = new(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
             float diamond = Mathf.Abs(q.x) / (size * 0.42f) + Mathf.Abs(q.y) / size;
-            float core = 1f - Mathf.SmoothStep(0.70f, 1f, diamond);
-            float halo = 1f - Mathf.SmoothStep(0.85f, 1.65f, diamond);
+            float core = 1f - SmoothStep01(0.70f, 1f, diamond);
+            float halo = 1f - SmoothStep01(0.85f, 1.65f, diamond);
             return Add(Add(c, color, halo * 0.25f * strength), color, core * 0.85f * strength);
         }
 
@@ -284,7 +313,7 @@ namespace Alterverse.UI
         private static Color GlowDisc(Color c, Vector2 p, Vector2 center, float radius, Color color, float core, float halo, float strength)
         {
             float d = Vector2.Distance(p, center);
-            float v = d <= radius ? 1f : 1f - Mathf.SmoothStep(radius + core, radius + halo, d);
+            float v = d <= radius ? 1f : 1f - SmoothStep01(radius + core, radius + halo, d);
             return Add(c, color, Mathf.Clamp01(v) * strength);
         }
 
@@ -311,7 +340,7 @@ namespace Alterverse.UI
         private static float GlowDistance(float d, float core, float halo)
         {
             if (d <= core) return 1f;
-            return 1f - Mathf.SmoothStep(core, Mathf.Max(core + 0.001f, halo), d);
+            return 1f - SmoothStep01(core, Mathf.Max(core + 0.001f, halo), d);
         }
 
         private static Color Add(Color baseColor, Color glow, float amount)

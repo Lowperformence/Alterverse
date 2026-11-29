@@ -279,6 +279,8 @@ namespace Alterverse.Multiplayer
                     Quaternion.Euler(0,yaw,0),dead||respawning||errorSqr>9f,forcedMoving,sampledAt);
                 if(!localOwner)actor.GetComponent<Bolt7Visual>()?.ReceivePresentationSnapshot(hostPosition,
                     Quaternion.Euler(0,yaw,0),dead||respawning||errorSqr>9f,forcedMoving,sampledAt);
+                if(!localOwner)actor.GetComponent<NewHeroVisual>()?.ReceivePresentationSnapshot(hostPosition,
+                    Quaternion.Euler(0,yaw,0),dead||respawning||errorSqr>9f,forcedMoving,sampledAt);
 
                 health.ApplyNetworkSnapshot(current,shield,dead);
                 if(actor.GetComponent<HeroIdentity>()?.Hero==HeroId.VoidKnight)

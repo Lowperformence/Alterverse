@@ -33,6 +33,9 @@ return;
 if(hero==HeroId.Solaris||hero==HeroId.Kryos)
 {
 (GetComponent<Alterverse.Visuals.NewHeroVisual>()??gameObject.AddComponent<Alterverse.Visuals.NewHeroVisual>()).EnsureBuilt();
+if(GetComponent<PlayerHeroAbilities>()!=null&&GetComponent<Alterverse.UI.AbilityRangePreviewOverlay>()==null)
+gameObject.AddComponent<Alterverse.UI.AbilityRangePreviewOverlay>();
+return;
 }
 if(hero==HeroId.VoidKnight&&GetComponent<VoidKnightState>()==null)gameObject.AddComponent<VoidKnightState>();
 if(GetComponent<Alterverse.Visuals.HeroAttackReadabilityPresentation>()==null)

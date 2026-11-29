@@ -207,8 +207,9 @@ namespace Alterverse.Visuals
 
         private bool BuildRagdoll(Transform root, GameObject actor)
         {
-            // BOLT's authored mech has a rigid chest and weapon arms, not a humanoid spine/hands.
-            if (root.Find("BOLT7_AuthoredModel") != null) return BuildMechRagdoll(root, actor);
+            // BOLT, Solaris and Kryos authored rigs share the 19-bone Pelvis/Chest/Head/UpperArm/Weapon/Thigh/Shin/Foot hierarchy.
+            if (root.Find("BOLT7_AuthoredModel") != null || root.Find("SOLARIS_AuthoredModel") != null || root.Find("KRYOS_AuthoredModel") != null)
+                return BuildMechRagdoll(root, actor);
             Transform Bone(string name, string legacy) => Find(root, name) ?? Find(root, legacy);
             Transform hips = Bone("Hips", "DF_PelvisJoint");
             Transform spine = Bone("Spine", "DF_SpineLower");

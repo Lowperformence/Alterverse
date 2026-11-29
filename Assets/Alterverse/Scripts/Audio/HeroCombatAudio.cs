@@ -19,7 +19,11 @@ namespace Alterverse.Audio
         static readonly string[] Actions={"Basic","Q","W","E","R"};
         // Timmy has selected Q/W/R recordings; basic/E share the existing fast-cut bank.
         // Keep his gameplay/network identity intact and preserve every existing cue index.
-        static int RecordingHero(int hero,int action)=>hero==(int)HeroId.Bolt7?(action==0?(int)HeroId.Nyra:action==1?(int)HeroId.Rook:action==2?(int)HeroId.Kaelon:(int)HeroId.Traveler):hero==(int)HeroId.Timmy&&action!=1&&action!=2&&action!=4?(int)HeroId.Veyr:hero;
+        static int RecordingHero(int hero,int action)=>
+            hero==(int)HeroId.Bolt7?(action==0?(int)HeroId.Nyra:action==1?(int)HeroId.Rook:action==2?(int)HeroId.Kaelon:(int)HeroId.Traveler):
+            hero==(int)HeroId.Solaris?(action==0?(int)HeroId.Nyra:action==1?(int)HeroId.Traveler:action==2?(int)HeroId.Elyra:action==3?(int)HeroId.Veyr:(int)HeroId.Nyra):
+            hero==(int)HeroId.Kryos?(action==0?(int)HeroId.VoidKnight:action==1?(int)HeroId.VoidKnight:action==2?(int)HeroId.Kaelon:action==3?(int)HeroId.Rook:(int)HeroId.VoidKnight):
+            hero==(int)HeroId.Timmy&&action!=1&&action!=2&&action!=4?(int)HeroId.Veyr:hero;
         // User-selected recordings are complete cues. Play them once at ability release,
         // not over the former synthesized preparation/impact layers (or once per AoE victim).
         public static bool UsesSelectedRecording(int hero,int action)=>RecordingHero(hero,action) switch
@@ -111,7 +115,13 @@ namespace Alterverse.Audio
                 if(phase==2)phase=0;
             }
             if(hero==(int)HeroId.Nerok&&action==0&&phase!=1)return;
-            if(hero<0||hero>=HeroIdentity.HeroCount||phase==1&&!HasImpact(hero,action)||phase==2&&!HasWindup(hero,action))return;
+            if(hero<0||hero>=HeroIdentity.HeroCount||phase==1&&!HasImpact(hero,action)||phase==2&&!HasWindup(hero,action))
+            {
+                // Always provide an impulsive transient impact/cast layer for Solaris & Kryos even when a mapped clip has no separate phase
+                if((identity.Hero==HeroId.Solaris||identity.Hero==HeroId.Kryos)&&phase==1)
+                    PlayImpulsiveLayer(identity.Hero,action,phase,position,IsLocal(actor));
+                return;
+            }
             if(relay)CoopHeroStateSync.BroadcastCombatSound(actor,action,phase,position);
             bool local=IsLocal(actor),ultimate=action==4;
             Camera camera=Camera.main;if(camera==null)return;
@@ -145,6 +155,29 @@ namespace Alterverse.Audio
             if(lightningAudio&&phase==1&&Alterverse.Visuals.TravelerLightningVfx.ScheduleImpactAudio(actor,action-1,position,
                 ()=>DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,pitch,actor.GetEntityId().GetHashCode())))return;
             DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,pitch,actor.GetEntityId().GetHashCode());
+            if(identity.Hero==HeroId.Solaris||identity.Hero==HeroId.Kryos)
+                PlayImpulsiveLayer(identity.Hero,action,phase,position,local);
+        }
+        static void PlayImpulsiveLayer(HeroId hero,int action,int phase,Vector3 position,bool local)
+        {
+            if(phase==2)return;
+            float vol=local?0.78f:0.48f;
+            if(hero==HeroId.Kryos)
+            {
+                if(action==0)DimensionAudio.PlayAt(phase==1?DimensionSound.HitHeavy:DimensionSound.Attack,position,vol*0.85f);
+                else if(action==1)DimensionAudio.PlayAt(phase==1?DimensionSound.HitHeavy:DimensionSound.AbilityImpact,position,vol);
+                else if(action==2&&phase==0)DimensionAudio.PlayAt(DimensionSound.Shield,position,vol*0.95f);
+                else if(action==3)DimensionAudio.PlayAt(phase==1?DimensionSound.HitHeavy:DimensionSound.AbilityCast,position,vol);
+                else if(action==4)DimensionAudio.PlayAt(phase==1?DimensionSound.Explosion:DimensionSound.RealityShatter,position,vol*1.05f);
+            }
+            else if(hero==HeroId.Solaris)
+            {
+                if(action==0)DimensionAudio.PlayAt(phase==1?DimensionSound.AbilityImpact:DimensionSound.Attack,position,vol*0.80f);
+                else if(action==1)DimensionAudio.PlayAt(phase==1?DimensionSound.HitHeavy:DimensionSound.AbilityCast,position,vol*0.95f);
+                else if(action==2)DimensionAudio.PlayAt(phase==1?DimensionSound.Explosion:DimensionSound.AbilityCast,position,vol);
+                else if(action==3&&phase==0)DimensionAudio.PlayAt(DimensionSound.Shield,position,vol*0.85f);
+                else if(action==4)DimensionAudio.PlayAt(phase==1?DimensionSound.Explosion:DimensionSound.MeteorImpact,position,vol*1.10f);
+            }
         }
         // A confirmed hero kill is feedback for its owner, independent of camera visibility.
         public static void ConfirmedKill(GameObject killer,bool relay=true)

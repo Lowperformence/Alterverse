@@ -87,6 +87,7 @@ namespace Alterverse.Multiplayer
                     {
                         var visual=actor.GetComponent<Alterverse.Visuals.HeroVisualMotion>();
                         visual?.PulseAbility(ability,duration);visual?.SeekAction(elapsed);
+                        Alterverse.Visuals.NewHeroVisual.NotifySkill(actor,ability);
                     }
                     break;
                 case HeroVfxCue.BasicWindup:
@@ -94,7 +95,9 @@ namespace Alterverse.Multiplayer
                     if(slots[actorSlot].IsLocalHuman)
                         actor.GetComponent<BasicAttack>()?.ApplyNetworkWindup(point,target,duration,elapsed);
                     break;
-                case HeroVfxCue.Basic:HeroSkillVfx.Basic(actor,point,duration,target!=null?target.transform:null,flag);break;
+                case HeroVfxCue.Basic:
+                    if(!slots[actorSlot].IsLocalHuman)Alterverse.Visuals.NewHeroVisual.NotifyBasicShot(actor);
+                    HeroSkillVfx.Basic(actor,point,duration,target!=null?target.transform:null,flag);break;
                 case HeroVfxCue.Spell:HeroSkillVfx.Spell(actor,point,ability,duration,target!=null?target.transform:null);break;
                 case HeroVfxCue.Impact:if(target!=null)HeroSkillVfx.Impact(actor,target,ability);break;
                 case HeroVfxCue.Area:HeroSkillVfx.Area(actor,point,radius,duration,flag,secondary,ability);break;
