@@ -112,9 +112,11 @@ namespace Alterverse.Characters
             bool usesDelivery = hero != HeroId.Bolt7 && (aimSpec.aimType == AimType.Melee || aimSpec.aimType == AimType.Projectile ||
                 aimSpec.aimType == AimType.Beam || aimSpec.aimType == AimType.Homing);
             if (usesDelivery && !HeroAttackDelivery.For(gameObject).HasCapacity(hero == HeroId.Nyra && slot == 3 ? SightlineBreakShots : 1)) return false;
-            bool mobility = (hero == HeroId.Veyr && slot == 2) || (hero == HeroId.Nyra && slot == 1) || (hero == HeroId.Elyra && slot == 2) || (hero == HeroId.Traveler && slot == 1);
+            bool mobility = (hero == HeroId.Veyr && slot == 2) || (hero == HeroId.Nyra && slot == 1) || (hero == HeroId.Elyra && slot == 2) || (hero == HeroId.Traveler && slot == 1) || (hero == HeroId.Solaris && slot == 2);
+            if(hero==HeroId.Solaris||hero==HeroId.Kryos)NewHeroVisual.NotifySkill(gameObject,slot);
             if(hero==HeroId.Bolt7){if(!TryCastBolt7(slot,attackAim))return false;}
             else if(hero==HeroId.VoidKnight&&(slot==1||slot==2||slot==3)){if(!TryCastVoidKnight(slot,attackAim))return false;}
+            else if(hero==HeroId.Kryos&&(slot==1||slot==2)){if(!TryCastKryosSpecial(slot,target,attackAim))return false;}
             else if (hero == HeroId.Timmy && (slot == 2 || slot == 3))
             {
                 if(!TryCastTimmy(slot,target,attackAim,aimed.HasValue && attackAim.AllowDashTargetCapture))return false;
@@ -150,6 +152,13 @@ namespace Alterverse.Characters
                 {
                     self.AddShield(HeroAbilityKit.PhaseFoldShield,HeroAbilityKit.PhaseFoldShieldSeconds,false);
                     HeroSkillVfx.Support(gameObject,self,true,HeroAbilityKit.PhaseFoldShieldSeconds);
+                }
+                else if(hero==HeroId.Solaris&&slot==2)
+                {
+                    self.AddShield(NewHeroesBalance.SolarisSurgeShield,NewHeroesBalance.SolarisSurgeShieldSeconds,false);
+                    HeroSkillVfx.Support(gameObject,self,true,NewHeroesBalance.SolarisSurgeShieldSeconds);
+                    (GetComponent<HeroCombatStatus>()??gameObject.AddComponent<HeroCombatStatus>())
+                        .BoostSpeed(NewHeroesBalance.SolarisSurgeSpeedMultiplier,NewHeroesBalance.SolarisSurgeSpeedSeconds);
                 }
             }
             else if (hero == HeroId.Mira && (slot == 1 || slot == 2))
@@ -308,6 +317,9 @@ namespace Alterverse.Characters
             }
             if (identity.Hero == HeroId.Kaelon && slot == 3) { self.Heal(50, false, gameObject);HeroSkillVfx.Support(gameObject,self,false,.45f); }
             if (identity.Hero == HeroId.Rook && slot == 3) { self.AddShield(65, 4,false);HeroSkillVfx.Support(gameObject,self,true,4); }
+            if (identity.Hero == HeroId.Kryos && slot == 3) { self.Heal(NewHeroesBalance.KryosZeroSelfHeal, false, gameObject);HeroSkillVfx.Support(gameObject,self,false,.45f);HeroSkillVfx.KryosAbsoluteZeroNova(gameObject,center,areaAim.aoeRadius); }
+            if (identity.Hero == HeroId.Solaris && slot == 1) HeroSkillVfx.SolarisMagmaEruption(gameObject, center, areaAim.aoeRadius);
+            if (identity.Hero == HeroId.Solaris && slot == 3) HeroSkillVfx.SolarisSupernovaDetonation(gameObject, center, areaAim.aoeRadius);
             if(confirmed)HeroCombatAudio.Impact(gameObject,slot,center);
             HeroSkillVfx.Area(gameObject, center, areaAim.aoeRadius, .3f, false,identity.Hero==HeroId.Mira,slot);
         }
@@ -321,11 +333,17 @@ namespace Alterverse.Characters
             // remaining shield. Health owns authority, invulnerability and pool limits.
             bool prism=identity.Hero==HeroId.Nyra&&slot==0;
             bool invert=identity.Hero==HeroId.Elyra&&slot==1;
+            bool solarBurn=identity.Hero==HeroId.Solaris&&slot==3;
             float shieldSeconds=invert?HeroAbilityKit.IoneInvertOvershieldSeconds:HeroAbilityKit.SivraPrismOvershieldSeconds;
             float temporaryBefore=self.TemporaryShield;
             float absorbed=prism||invert
                 ? target.TransferShieldTo(self,invert?HeroAbilityKit.IoneInvertShieldAbsorb:HeroAbilityKit.SivraPrismShieldAbsorb,
                     shieldSeconds) : 0;
+            if(solarBurn&&target.Shield>0f)
+            {
+                float burn=Mathf.Min(target.Shield,NewHeroesBalance.SolarisNovaShieldBurn);
+                HeroCombatRules.Damage(gameObject,target,burn);
+            }
             if(absorbed>0)
             {
                 Alterverse.Multiplayer.CoopGameplayCommands.RecordAuthoritativeDamage(gameObject,absorbed);
@@ -339,6 +357,10 @@ namespace Alterverse.Characters
             GetComponent<VoidKnightState>()?.RecordSkillHit();
             if(damaged)
             {
+                if(identity.Hero==HeroId.Solaris)
+                    self.AddShield(NewHeroesBalance.SolarisPassiveShield,NewHeroesBalance.SolarisPassiveShieldSeconds,false);
+                else if(identity.Hero==HeroId.Kryos)
+                    self.AddShield(NewHeroesBalance.KryosPassiveShield,NewHeroesBalance.KryosPassiveShieldSeconds,false);
                 HeroSkillVfx.Impact(gameObject,target,slot);
                 if(visual)HeroCombatAudio.Impact(gameObject,slot,target.transform.position);
                 switch (identity.Hero)
@@ -358,11 +380,22 @@ namespace Alterverse.Characters
                     case HeroId.Rook: if (slot == 0) HeroCombatStatus.Apply(target, .8f, 1f); break;
                     case HeroId.Nerok: if(slot==2)HeroCombatStatus.Apply(target,.75f,1.2f); break;
                     case HeroId.Traveler: if (slot == 2 || slot == 3) HeroCombatStatus.Apply(target, slot == 3 ? .62f : .72f, slot == 3 ? 1.8f : 1.5f); break;
+                    case HeroId.Solaris:
+                        if(slot==0)HeroCombatStatus.Apply(target,NewHeroesBalance.SolarisLanceSlow,NewHeroesBalance.SolarisLanceSlowSeconds);
+                        else if(slot==1)HeroCombatStatus.Apply(target,NewHeroesBalance.SolarisRiftSlow,NewHeroesBalance.SolarisRiftSlowSeconds);
+                        else if(slot==3)HeroCombatStatus.Apply(target,NewHeroesBalance.SolarisNovaSlow,NewHeroesBalance.SolarisNovaSlowSeconds);
+                        break;
+                    case HeroId.Kryos:
+                        if(slot==0)HeroCombatStatus.Apply(target,NewHeroesBalance.KryosCleaveSlow,NewHeroesBalance.KryosCleaveSlowSeconds,NewHeroesBalance.KryosCleaveStunSeconds);
+                        else if(slot==2)HeroCombatStatus.Apply(target,NewHeroesBalance.KryosRushSlow,NewHeroesBalance.KryosRushSlowSeconds);
+                        else if(slot==3)HeroCombatStatus.Apply(target,NewHeroesBalance.KryosZeroSlow,NewHeroesBalance.KryosZeroSlowSeconds,NewHeroesBalance.KryosZeroStunSeconds);
+                        break;
                 }
             }
             if (visual&&!launched) HeroSkillVfx.Spell(gameObject, target.transform.position, slot);
             if(damaged&&(identity.Hero==HeroId.Kaelon||identity.Hero==HeroId.Mira||identity.Hero==HeroId.Veyr&&slot==1||
-                identity.Hero==HeroId.Nyra&&slot==2||identity.Hero==HeroId.Elyra&&(slot==1||slot==3)||identity.Hero==HeroId.Rook&&slot==0||identity.Hero==HeroId.Traveler&&(slot==2||slot==3)))
+                identity.Hero==HeroId.Nyra&&slot==2||identity.Hero==HeroId.Elyra&&(slot==1||slot==3)||identity.Hero==HeroId.Rook&&slot==0||identity.Hero==HeroId.Traveler&&(slot==2||slot==3)||
+                identity.Hero==HeroId.Solaris&&(slot==0||slot==1||slot==3)||identity.Hero==HeroId.Kryos&&(slot==0||slot==2||slot==3)))
                 HeroSkillVfx.Debuff(gameObject,target,slot);
         }
     }

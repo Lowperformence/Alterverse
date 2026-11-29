@@ -118,6 +118,18 @@ namespace Alterverse.Characters
                     new("Pressure Hull",14,45,0),
                     new("Breaker Wave",9,45,0,2.8f,.30f),
                     new("Abyssal Maelstrom",58,60,6.0f,2.3f,.65f)),
+                HeroId.Solaris=>new HeroAbilityLoadout(
+                    new("Solar Igniter",0,NewHeroesBalance.SolarisPassiveShield,0),
+                    new("Solar Lance",NewHeroesBalance.SolarisLanceCooldown,NewHeroesBalance.SolarisLanceDamage,NewHeroesBalance.SolarisLanceRange,0,NewHeroesBalance.SolarisLanceWindup),
+                    new("Magma Rift",NewHeroesBalance.SolarisRiftCooldown,NewHeroesBalance.SolarisRiftDamage,NewHeroesBalance.SolarisRiftRange,NewHeroesBalance.SolarisRiftRadius,NewHeroesBalance.SolarisRiftWindup),
+                    new("Flare Surge",NewHeroesBalance.SolarisSurgeCooldown,0,NewHeroesBalance.SolarisSurgeRange),
+                    new("Supernova Collapse",NewHeroesBalance.SolarisNovaCooldown,NewHeroesBalance.SolarisNovaDamage,NewHeroesBalance.SolarisNovaRange,NewHeroesBalance.SolarisNovaRadius,NewHeroesBalance.SolarisNovaWindup)),
+                HeroId.Kryos=>new HeroAbilityLoadout(
+                    new("Permafrost Armor",0,NewHeroesBalance.KryosPassiveShield,0),
+                    new("Glacial Cleave",NewHeroesBalance.KryosCleaveCooldown,NewHeroesBalance.KryosCleaveDamage,NewHeroesBalance.KryosCleaveRange,0,NewHeroesBalance.KryosCleaveWindup),
+                    new("Cryo Bastion",NewHeroesBalance.KryosBastionCooldown,NewHeroesBalance.KryosBastionSelfShield,0,NewHeroesBalance.KryosBastionRadius),
+                    new("Frost Rush",NewHeroesBalance.KryosRushCooldown,NewHeroesBalance.KryosRushDamage,NewHeroesBalance.KryosRushRange,0,NewHeroesBalance.KryosRushWindup),
+                    new("Absolute Zero",NewHeroesBalance.KryosZeroCooldown,NewHeroesBalance.KryosZeroDamage,0,NewHeroesBalance.KryosZeroRadius,NewHeroesBalance.KryosZeroWindup)),
                 _=>new HeroAbilityLoadout(
                     new("Unknown",0,0,0),new("Unknown",8,20,5f),new("Unknown",12,0,0),new("Unknown",12,20,5f),new("Unknown",55,50,5f))
             };

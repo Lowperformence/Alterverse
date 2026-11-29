@@ -768,6 +768,14 @@ namespace Alterverse.Visuals
                         TravelerProjectile(actor,Muzzle(actor),impact+Vector3.up*.68f,slot,
                             travelTime,null);
                     break;
+                case HeroId.Solaris:
+                    if(slot==0)SolarisLanceBeam(actor,impact,travelTime,target);
+                    else Projectile(actor,impact,slot,travelTime,target);
+                    break;
+                case HeroId.Kryos:
+                    if(slot==0)KryosGlacialCleave(actor,impact);
+                    else HeavyContact(actor,impact,slot);
+                    break;
             }
         }
         public static void OrunOverdrive(GameObject actor,Vector3 center)
@@ -791,7 +799,7 @@ namespace Alterverse.Visuals
                 hero==HeroId.Nyra?(slot==0||slot==2?SivraSkillColor(slot):new Color(1f,.08f,.03f,.80f)):Accent(actor);
             tint.a=.68f;
             Quaternion face=Face(actor.transform.position,point);
-            if(hero==HeroId.Mira||hero==HeroId.Elyra||hero==HeroId.Traveler)
+            if(hero==HeroId.Mira||hero==HeroId.Elyra||hero==HeroId.Traveler||hero==HeroId.Solaris)
             {
                 HeroFxShape motif=hero==HeroId.Mira?HeroFxShape.Petals:
                     hero==HeroId.Traveler?HeroFxShape.Slash:HeroFxShape.Runes;
@@ -816,7 +824,7 @@ namespace Alterverse.Visuals
                     actor,delay:i*.012f,decorative:true);
             }
             if(slot>=0)
-                Fx(hero==HeroId.Kaelon?HeroFxShape.Hex:HeroFxShape.Slash,point,tint,
+                Fx(hero==HeroId.Kaelon||hero==HeroId.Kryos?HeroFxShape.Hex:HeroFxShape.Slash,point,tint,
                     strength*.82f,.25f,HeroFxMotion.Expand,face*Quaternion.Euler(70f,0f,0f),
                     actor,delay:.045f,decorative:true);
         }
@@ -857,6 +865,7 @@ namespace Alterverse.Visuals
                     if(slot<0)Fx(HeroFxShape.Rift,p,DarkCore,strength*1.15f,.12f,HeroFxMotion.Contract,Face(actor.transform.position,p),actor);
                     break;
                 case HeroId.Kaelon:
+                case HeroId.Kryos:
                     Fx(HeroFxShape.Hex,p,c,strength*1.7f,.19f,rotation:Quaternion.Euler(30,0,0));
                     if(slot<0)Fx(HeroFxShape.Cracks,Ground(target.transform.position),c,strength*1.35f,.18f,actor:actor);
                     break;
@@ -871,8 +880,9 @@ namespace Alterverse.Visuals
                         break;
                     }
                 case HeroId.Elyra:
+                case HeroId.Solaris:
                     Fx(HeroFxShape.Runes,p,c,strength*2,.24f,HeroFxMotion.Contract);
-                    if(slot<0)Fx(HeroFxShape.Orb,p,DarkCore,strength*.82f,.16f,HeroFxMotion.Contract,actor:actor);
+                    if(slot<0)Fx(HeroFxShape.Orb,p,Color.Lerp(c,Color.white,.45f),strength*.82f,.16f,HeroFxMotion.Contract,actor:actor);
                     break;
                 case HeroId.Mira:
                     Fx(HeroFxShape.Seed,p,c,strength*2,.14f,HeroFxMotion.Contract,Face(actor.transform.position,p));
@@ -905,7 +915,7 @@ namespace Alterverse.Visuals
                 Fx(HeroFxShape.Ring,p,Color.white,.67f,.5f,HeroFxMotion.Contract,Quaternion.Euler(65,0,0),actor,target.transform);
                 Fx(HeroFxShape.Ring,p,Color.white,.70f,.5f,HeroFxMotion.Contract,Quaternion.Euler(65,70,0),actor,target.transform);
             }
-            else if(slot>=0&&Hero(actor)==HeroId.Kaelon)
+            else if(slot>=0&&(Hero(actor)==HeroId.Kaelon||Hero(actor)==HeroId.Kryos))
                 Fx(HeroFxShape.Hex,p+Vector3.up*.6f,c,.34f,.45f,HeroFxMotion.Orbit,actor:actor,follow:target.transform);
         }
         private static void SkillImpactSignature(GameObject actor,HeroId hero,Vector3 point,Color accent,float strength,int slot)
@@ -913,8 +923,8 @@ namespace Alterverse.Visuals
             // Short class silhouette around the contact core, stronger for an ultimate.
             float size=strength*(slot==3?2.05f:1.45f);
             HeroFxShape shape=hero==HeroId.Veyr?HeroFxShape.Slash:
-                hero==HeroId.Kaelon?HeroFxShape.Shield:hero==HeroId.Nyra?(slot==2?HeroFxShape.Orb:HeroFxShape.Bolt):
-                hero==HeroId.Elyra?HeroFxShape.Runes:hero==HeroId.Mira?HeroFxShape.Petals:
+                hero==HeroId.Kaelon||hero==HeroId.Kryos?HeroFxShape.Shield:hero==HeroId.Nyra?(slot==2?HeroFxShape.Orb:HeroFxShape.Bolt):
+                hero==HeroId.Elyra||hero==HeroId.Solaris?HeroFxShape.Runes:hero==HeroId.Mira?HeroFxShape.Petals:
                 hero==HeroId.Rook?HeroFxShape.ShockDome:HeroFxShape.Rift;
             Fx(shape,point+Vector3.up*.10f,new Color(accent.r,accent.g,accent.b,.84f),
                 size,slot==3?.27f:.19f,HeroFxMotion.Expand,
@@ -994,7 +1004,7 @@ namespace Alterverse.Visuals
             if(Hero(actor)==HeroId.Traveler&&slot==2&&TravelerLightningVfx.Ready(2))return;
             if(target.GetComponent<HeroIdentity>()==null)return;
             HeroId h=Hero(actor);if(h==HeroId.Nyra)return; // Dedicated snare bands already show this effect.
-            Ring(actor,Ground(target.transform.position),.6f,.35f,h==HeroId.Elyra,h==HeroId.Kaelon,follow:target.transform);
+            Ring(actor,Ground(target.transform.position),.6f,.35f,h==HeroId.Elyra,h==HeroId.Kaelon||h==HeroId.Kryos,follow:target.transform);
         }
         public static void PlayerHit(GameObject victim,GameObject source)
         {
@@ -1014,6 +1024,7 @@ namespace Alterverse.Visuals
             {
                 case HeroId.VoidKnight:Slash(actor,impact,-1,true);break;
                 case HeroId.Veyr:Slash(actor,impact,-1);break;
+                case HeroId.Kryos:KryosGlacialCleave(actor,impact);break;
                 case HeroId.Kaelon:
                 case HeroId.Nerok:
                 case HeroId.Rook:HeavyContact(actor,impact,-1);break;
@@ -1027,6 +1038,8 @@ namespace Alterverse.Visuals
             using var cue=HeroVfxEvents.Begin(HeroVfxCue.Dash,actor,to,slot,duration,origin:from);
             if(actor==null)return;Color c=Accent(actor);HeroId h=Hero(actor);
             if(h==HeroId.Bolt7){Bolt7Vfx.RamDash(actor,from,to,duration);return;}
+            if(h==HeroId.Solaris){SolarisFlareDash(actor,from,to);return;}
+            if(h==HeroId.Kryos){KryosFrostRushSpikes(actor,from,to);return;}
             PolishDash(actor,from,to);
             if(h==HeroId.Timmy){TimmyEffect(actor,slot==3?3:2,from,to,0,duration);return;}
             Quaternion face=Face(from,to);float distance=Vector3.Distance(from,to);

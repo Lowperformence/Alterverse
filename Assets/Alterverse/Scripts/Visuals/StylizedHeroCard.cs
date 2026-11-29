@@ -276,13 +276,15 @@ namespace Alterverse.Visuals
                 HeroId.Timmy => 168f,
                 HeroId.VoidKnight => 162f,
                 HeroId.Bolt7 => 164f,
+                HeroId.Solaris => 164f,
+                HeroId.Kryos => 162f,
                 _ => 165f
             };
         }
 
         private static Bounds CalculateBustBounds(GameObject heroRoot, HeroId hero)
         {
-            if (hero != HeroId.Bolt7)
+            if (hero != HeroId.Bolt7 && hero != HeroId.Solaris && hero != HeroId.Kryos)
             {
                 Transform[] parts = heroRoot.GetComponentsInChildren<Transform>(true);
                 Transform head = null, chest = null, spine = null, armL = null, armR = null;
@@ -354,7 +356,7 @@ namespace Alterverse.Visuals
 
             // Focus on the upper 46% of the hero (head, helmet/ears, shoulders, upper chest)
             float totalHeight = Mathf.Max(0.6f, full.size.y);
-            float bustFraction = hero == HeroId.Timmy ? 0.58f : hero == HeroId.Bolt7 ? 0.54f : 0.45f;
+            float bustFraction = hero == HeroId.Timmy ? 0.58f : (hero == HeroId.Bolt7 || hero == HeroId.Solaris || hero == HeroId.Kryos) ? 0.54f : 0.45f;
             float bustHeight = totalHeight * bustFraction;
             float topY = full.max.y + totalHeight * 0.03f;
             float centerY = topY - bustHeight * 0.5f;

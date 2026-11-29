@@ -36,7 +36,7 @@ namespace Alterverse.UI
                 Ability(hero,"Q / MEDIUM",0,kit.Q),Ability(hero,"W / HEAVY",1,kit.W),Ability(hero,"E / GRENADE",2,kit.E),Ability(hero,"ULTIMATE",3,kit.Ultimate)};
             return new[]
             {
-                new HeroAttackCard("BASIC",hero==HeroId.VoidKnight?"Greatsword":hero==HeroId.Timmy?"Claw":"Basic Attack",
+                new HeroAttackCard("BASIC",hero==HeroId.VoidKnight?"Greatsword":hero==HeroId.Timmy?"Claw":hero==HeroId.Solaris?"Solar Plasma":hero==HeroId.Kryos?"Cryo Halberd":"Basic Attack",
                     $"{HeroIdentity.AttackDamage(hero):0} DMG  •  RANGE {stats.AttackRange:0.##}  •  {stats.AttackInterval:0.##}s / SHOT  •  WINDUP {HeroAttackDelivery.Windup(hero):0.##}s",
                     BasicEffect(hero)),
                 Ability(hero,"SKILL 1",0,kit.Q),
@@ -62,6 +62,10 @@ namespace Alterverse.UI
         private static string Primary(HeroId hero,int slot,AbilitySpec spec)
         {
             if(hero==HeroId.Bolt7&&slot==3)return "ALL CURRENT SHIELDS -> 0 / NO HP DAMAGE";
+            if(hero==HeroId.Solaris&&slot==2)return $"{NewHeroesBalance.SolarisSurgeShield:0} SHIELD / {NewHeroesBalance.SolarisSurgeShieldSeconds:0.##}s";
+            if(hero==HeroId.Solaris&&slot==3)return $"{spec.Power:0} DMG + {NewHeroesBalance.SolarisNovaShieldBurn:0} SHIELD BURN";
+            if(hero==HeroId.Kryos&&slot==1)return $"{NewHeroesBalance.KryosBastionSelfShield:0} SELF + {NewHeroesBalance.KryosBastionAllyShield:0} ALLY SHIELD";
+            if(hero==HeroId.Kryos&&slot==3)return $"{spec.Power:0} DMG + {NewHeroesBalance.KryosZeroSelfHeal:0} SELF HEAL";
             if(hero==HeroId.VoidKnight&&slot==3)return $"{spec.Power:0} DMG + {VoidKnightBalance.UltimateLifeDrain:0} LIFE DRAIN / TARGET";
             if(hero==HeroId.VoidKnight&&slot==1)return "80% FRONTAL REDUCTION / 0.65s";
             if(hero==HeroId.Elyra&&slot==2)return $"{HeroAbilityKit.PhaseFoldShield:0} SHIELD / {HeroAbilityKit.PhaseFoldShieldSeconds:0.##}s";
@@ -81,6 +85,8 @@ namespace Alterverse.UI
 
         private static string BasicEffect(HeroId hero)=>hero switch
         {
+            HeroId.Solaris=>$"Twin wrist-mounted solar plasma lances. Passive (Solar Igniter): damaging ability hits superheat the target and grant Pyra a {NewHeroesBalance.SolarisPassiveShield:0}-point solar barrier for {NewHeroesBalance.SolarisPassiveShieldSeconds:0.#}s.",
+            HeroId.Kryos=>$"Heavy cryogenic halberd strike. Passive (Permafrost Armor): damaging ability hits chill the enemy and reinforce Kryos with a {NewHeroesBalance.KryosPassiveShield:0}-point cryo-shield for {NewHeroesBalance.KryosPassiveShieldSeconds:0.#}s.",
             HeroId.VoidKnight=>"Two-handed greatsword. Three confirmed basic hits prime a 30-point shield for 2s on the next damaging skill. Longer melee reach, slower swings and less health than a tank.",
             HeroId.Veyr=>"Fast melee pressure for finishing isolated targets.",
             HeroId.Timmy=>$"Short-range claw strike. Light Paws: base shield recharges {TimmyBalance.PassiveShieldRechargeMultiplier:0}x as fast. Damaging skill hits also grant {(TimmyBalance.PassiveSpeed-1f)*100:0}% speed for {TimmyBalance.PassiveSeconds:0.#}s, at most once every {TimmyBalance.PassiveCooldown:0.#}s.",
@@ -96,6 +102,20 @@ namespace Alterverse.UI
 
         private static string Effect(HeroId hero,int slot)=>hero switch
         {
+            HeroId.Solaris=>slot switch
+            {
+                0=>$"Fire a high-velocity solar plasma lance up to {NewHeroesBalance.SolarisLanceRange:0.#}m, dealing {NewHeroesBalance.SolarisLanceDamage:0} damage and slowing by {(1f-NewHeroesBalance.SolarisLanceSlow)*100:0}% for {NewHeroesBalance.SolarisLanceSlowSeconds:0.#}s.",
+                1=>$"Erupt a {NewHeroesBalance.SolarisRiftRadius:0.#}m molten magma crater after {NewHeroesBalance.SolarisRiftWindup:0.##}s, dealing {NewHeroesBalance.SolarisRiftDamage:0} damage and slowing enemies by {(1f-NewHeroesBalance.SolarisRiftSlow)*100:0}% for {NewHeroesBalance.SolarisRiftSlowSeconds:0.#}s.",
+                2=>$"Rocket-propelled solar surge up to {NewHeroesBalance.SolarisSurgeRange:0.#}m. Gain {NewHeroesBalance.SolarisSurgeShield:0} solar shield for {NewHeroesBalance.SolarisSurgeShieldSeconds:0.##}s and +{(NewHeroesBalance.SolarisSurgeSpeedMultiplier-1f)*100:0}% movement speed for {NewHeroesBalance.SolarisSurgeSpeedSeconds:0.#}s.",
+                _=>$"Call down a cataclysmic {NewHeroesBalance.SolarisNovaRadius:0.#}m collapsing star core after {NewHeroesBalance.SolarisNovaWindup:0.##}s. Burns up to {NewHeroesBalance.SolarisNovaShieldBurn:0} active shield before dealing {NewHeroesBalance.SolarisNovaDamage:0} damage and a {(1f-NewHeroesBalance.SolarisNovaSlow)*100:0}% slow for {NewHeroesBalance.SolarisNovaSlowSeconds:0.#}s."
+            },
+            HeroId.Kryos=>slot switch
+            {
+                0=>$"Sweep the frost halberd across a {NewHeroesBalance.KryosCleaveRange:0.#}m front arc, dealing {NewHeroesBalance.KryosCleaveDamage:0} damage, slowing enemies by {(1f-NewHeroesBalance.KryosCleaveSlow)*100:0}% for {NewHeroesBalance.KryosCleaveSlowSeconds:0.#}s, and stunning for {NewHeroesBalance.KryosCleaveStunSeconds:0.##}s.",
+                1=>$"Activate the glacial Aegis fortress: Kryos gains {NewHeroesBalance.KryosBastionSelfShield:0} shield for {NewHeroesBalance.KryosBastionSelfShieldSeconds:0.#}s and grants nearby allied heroes within {NewHeroesBalance.KryosBastionRadius:0.#}m a {NewHeroesBalance.KryosBastionAllyShield:0}-point cryo-shield for {NewHeroesBalance.KryosBastionAllyShieldSeconds:0.#}s.",
+                2=>$"Charge forward {NewHeroesBalance.KryosRushDash:0.#}m and shatter a {NewHeroesBalance.KryosRushRange:0.#}m frontal cone with ice spikes for {NewHeroesBalance.KryosRushDamage:0} damage and a {(1f-NewHeroesBalance.KryosRushSlow)*100:0}% slow for {NewHeroesBalance.KryosRushSlowSeconds:0.#}s.",
+                _=>$"Unleash a {NewHeroesBalance.KryosZeroRadius:0.#}m Absolute Zero blizzard nova after {NewHeroesBalance.KryosZeroWindup:0.##}s: deals {NewHeroesBalance.KryosZeroDamage:0} damage, stuns for {NewHeroesBalance.KryosZeroStunSeconds:0.##}s, slows by {(1f-NewHeroesBalance.KryosZeroSlow)*100:0}% for {NewHeroesBalance.KryosZeroSlowSeconds:0.#}s, and restores {NewHeroesBalance.KryosZeroSelfHeal:0} HP to Kryos."
+            },
             HeroId.Bolt7=>slot switch
             {
                 0=>$"Short grenade arc; {Bolt7Balance.GrenadeDamage:0} damage throughout a {Bolt7Balance.GrenadeRadius:0.#}m radius. {Bolt7Balance.GrenadeRange:0.#}m throw range; cover blocks it.",

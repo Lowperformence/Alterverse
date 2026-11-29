@@ -79,7 +79,7 @@ namespace Alterverse.Characters
                 3=>"After 0.9s, remove all enemy shields in 3m. No health damage. New shields work immediately; normal shield recharge applies.",
                 _=>""
             };
-            if(h==HeroId.VoidKnight)return Alterverse.UI.HeroAttackCatalog.For(h)[slot+1].Effect;
+            if(h==HeroId.VoidKnight||h==HeroId.Solaris||h==HeroId.Kryos)return Alterverse.UI.HeroAttackCatalog.For(h)[slot+1].Effect;
             if (h == HeroId.Timmy) return Alterverse.UI.HeroAttackCatalog.For(h)[slot+1].Effect +
                 (AimFor(slot).aimType == AimType.Dash ? " Tap to jump in your movement direction; drag to aim." : "");
             if (h == HeroId.Elyra && slot == 2)

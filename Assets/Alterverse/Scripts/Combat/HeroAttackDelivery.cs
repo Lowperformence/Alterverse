@@ -35,7 +35,7 @@ namespace Alterverse.Combat
             pending = new Pending[Mathf.Clamp(AimingSettings.Current.deliveryCapacity, 8, 64)];
         }
         private void OnEnable() { if (self != null) { self.Died -= Cancel; self.Died += Cancel; } }
-        public static bool IsRanged(HeroId hero)=>hero==HeroId.Bolt7||hero==HeroId.Nyra||hero==HeroId.Elyra||hero==HeroId.Mira||hero==HeroId.Traveler;
+        public static bool IsRanged(HeroId hero)=>hero==HeroId.Bolt7||hero==HeroId.Solaris||hero==HeroId.Nyra||hero==HeroId.Elyra||hero==HeroId.Mira||hero==HeroId.Traveler;
         public static float Windup(HeroId hero,int slot=-1)
         {
             if(slot<0)
@@ -44,7 +44,7 @@ namespace Alterverse.Combat
                 // Contact still happens exactly at ReleaseAt, so damage and the IK strike stay synced.
                 return hero switch
                 {
-                    HeroId.Bolt7=>Bolt7Balance.BasicWindup,HeroId.VoidKnight=>VoidKnightBalance.BasicWindup,HeroId.Veyr=>.16f,HeroId.Kaelon=>.22f,HeroId.Nyra=>.08f,
+                    HeroId.Bolt7=>Bolt7Balance.BasicWindup,HeroId.Solaris=>NewHeroesBalance.SolarisBasicWindup,HeroId.Kryos=>NewHeroesBalance.KryosBasicWindup,HeroId.VoidKnight=>VoidKnightBalance.BasicWindup,HeroId.Veyr=>.16f,HeroId.Kaelon=>.22f,HeroId.Nyra=>.08f,
                     HeroId.Elyra=>.14f,HeroId.Mira=>.12f,HeroId.Rook=>.18f,HeroId.Traveler=>.10f,
                     HeroId.Nerok=>.20f,_=>.16f
                 };
@@ -55,7 +55,8 @@ namespace Alterverse.Combat
             float abilityBase=hero switch
             {
                 HeroId.Veyr=>.09f,HeroId.Kaelon=>.16f,HeroId.Nyra=>.08f,
-                HeroId.Elyra=>.14f,HeroId.Mira=>.12f,HeroId.Rook=>.13f,HeroId.Traveler=>.10f,_=>.13f
+                HeroId.Elyra=>.14f,HeroId.Mira=>.12f,HeroId.Rook=>.13f,HeroId.Traveler=>.10f,
+                HeroId.Solaris=>.12f,HeroId.Kryos=>.15f,_=>.13f
             };
             return hero==HeroId.Nyra&&slot==3?.22f:abilityBase+.04f;
         }
@@ -69,7 +70,7 @@ namespace Alterverse.Combat
         public static float Flight(HeroId hero,Vector3 from,Vector3 to)
         {
             if(!IsRanged(hero))return 0;
-            float speed=hero==HeroId.Nyra?38:hero==HeroId.Traveler?32:hero==HeroId.Elyra?23:27;
+            float speed=hero==HeroId.Nyra?38:hero==HeroId.Traveler?32:hero==HeroId.Solaris?31:hero==HeroId.Elyra?23:27;
             // A minimum readable flight even at point blank; no speed or hitbox physics changed.
             return Mathf.Clamp(Vector3.Distance(from,to)/speed,.07f,.32f);
         }
@@ -315,12 +316,15 @@ namespace Alterverse.Combat
             {
             if (p.Basic)
             {
+                NewHeroVisual.NotifyBasicShot(gameObject);
                 HeroCombatAudio.Play(gameObject, 0, false, p.LaunchOrigin);
                 HeroSkillVfx.Basic(gameObject, endpoint, flight, follow, false);
             }
             else
             {
                 HeroCombatAudio.Cast(gameObject, p.Slot);
+                if (identity.Hero == HeroId.Kryos && p.Slot == 0)
+                    HeroSkillVfx.KryosGlacialCleave(gameObject, p.LaunchOrigin, p.Direction, p.Spec.castRange);
                 if (p.Hook)
                 {
                     HeroSkillVfx.SharkAnchor(gameObject, endpoint, flight, follow);

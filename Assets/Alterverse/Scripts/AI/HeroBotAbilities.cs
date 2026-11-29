@@ -60,10 +60,10 @@ namespace Alterverse.AI
                 if(sensor.NearbyEnemies>0&&TryCast(2,target))return;
             }
             float defensiveThreshold=Mathf.Lerp(.55f,.82f,discipline);
-            if ((h == HeroId.Nerok && sensor.NearbyEnemies>0 || h == HeroId.Rook || h == HeroId.Kaelon && sensor.NearbyEnemies>0) && self.Normalized < defensiveThreshold && TryCast(1,target)) return;
+            if ((h == HeroId.Nerok && sensor.NearbyEnemies>0 || h == HeroId.Rook || (h == HeroId.Kaelon || h == HeroId.Kryos) && sensor.NearbyEnemies>0) && self.Normalized < defensiveThreshold && TryCast(1,target)) return;
             if(h==HeroId.VoidKnight&&target!=null&&distance<4.2f&&self.Normalized<.85f&&TryCast(1,target))return;
             if (target == null) return;
-            if (distance < 3.5f && ((h == HeroId.Nyra && TryCast(1,target)) || (h == HeroId.Elyra && TryCast(2,target)) || (h == HeroId.Traveler && TryCast(1,target)))) return;
+            if (distance < 3.5f && ((h == HeroId.Nyra && TryCast(1,target)) || ((h == HeroId.Elyra || h == HeroId.Solaris) && TryCast(2,target)) || (h == HeroId.Traveler && TryCast(1,target)))) return;
             bool safeEngage=!coordinated||!brain.NeedsCombatReset&&target!=null&&!brain.Tactics.UnsafeDefense(target.transform.position)&&
                 (brain.Tactics.CanFinish(target,transform.position)||
                  brain.Tactics.FightRatio(transform.position)>=1f&&(sensor.VisibleHeroesNear(target.transform.position,6f)<=1||followUp));
@@ -75,13 +75,13 @@ namespace Alterverse.AI
             bool ultimateWindow;
             if(h==HeroId.Veyr)
                 ultimateWindow=isHero&&target.Normalized<Mathf.Lerp(.35f,.62f,discipline);
-            else if(h==HeroId.Kaelon)
+            else if(h==HeroId.Kaelon||h==HeroId.Kryos)
                 ultimateWindow=isHero&&distance<=kit.Ultimate.Radius&&
                     (discipline<.70f||sensor.NearbyEnemies>=2||target.Normalized<.45f);
             else
                 ultimateWindow=isHero&&target.Normalized<Mathf.Lerp(.45f,.78f,discipline);
 
-            if(discipline>=.82f&&isHero&&sensor.NearbyEnemies>=2&&h!=HeroId.Veyr&&h!=HeroId.Kaelon)
+            if(discipline>=.82f&&isHero&&sensor.NearbyEnemies>=2&&h!=HeroId.Veyr&&h!=HeroId.Kaelon&&h!=HeroId.Kryos)
                 ultimateWindow=true;
             if(h==HeroId.Rook)ultimateWindow=ultimateWindow&&distance<=kit.Ultimate.Radius;
             if(coordinated&&isHero)
@@ -94,18 +94,18 @@ namespace Alterverse.AI
                 // No solo high-HP ultimate merely because it is off cooldown; preserve it for a real window.
                 ultimateWindow=!ordinaryFinish&&(execute||grouped>=2||teamfight&&followUp);
                 if(h==HeroId.Veyr)ultimateWindow&=safeEngage;
-                if((h==HeroId.Kaelon||h==HeroId.Rook)&&distance>kit.Ultimate.Radius)ultimateWindow=false;
+                if((h==HeroId.Kaelon||h==HeroId.Kryos||h==HeroId.Rook)&&distance>kit.Ultimate.Radius)ultimateWindow=false;
                 if(controlledTarget==target&&!followUp&&!execute)ultimateWindow=false;
             }
             if(h==HeroId.Bolt7)ultimateWindow=isHero&&target.Shield>0&&distance<=kit.Ultimate.Range;
             if (h != HeroId.Mira && ultimateWindow && TryCast(3,target)) return;
             // Mage follows visible CC after a human delay. Ordinary uncoordinated casts still work.
-            if(coordinated&&h==HeroId.Elyra&&controlledTarget==target&&!followUp)return;
-            if(h==HeroId.VoidKnight&&safeEngage&&distance>3.1f&&distance<5.5f&&TryCast(2,target))return;
+            if(coordinated&&(h==HeroId.Elyra||h==HeroId.Solaris)&&controlledTarget==target&&!followUp)return;
+            if((h==HeroId.VoidKnight||h==HeroId.Kryos)&&safeEngage&&distance>2.6f&&distance<5.5f&&TryCast(2,target))return;
             if(h==HeroId.Bolt7&&distance<=Bolt7Balance.RamRange&&TryCast(1,target))return;
             if(h==HeroId.Bolt7&&distance<=Bolt7Balance.ImpulseRange&&TryCast(2,target))return;
             if (TryCast(0,target)) return;
-            if ((h == HeroId.Veyr || h == HeroId.Elyra || h == HeroId.Timmy) && TryCast(1,target)) return;
+            if ((h == HeroId.Veyr || h == HeroId.Elyra || h == HeroId.Solaris || h == HeroId.Timmy) && TryCast(1,target)) return;
             if(h==HeroId.Timmy&&safeEngage&&distance>TimmyBalance.ClawRange&&distance<6f)TryCast(2,target);
             if (h==HeroId.Traveler && distance<=kit.E.Range && TryCast(2,target)) return;
             if ((h == HeroId.Nerok || h == HeroId.Kaelon || h == HeroId.Nyra || h == HeroId.Rook) && distance <= Mathf.Max(kit.E.Range,kit.E.Radius)) TryCast(2,target);
@@ -115,13 +115,13 @@ namespace Alterverse.AI
             if(execution.Remaining(slot)>0)return false;
             AbilitySpec spec=kit.Spec(slot);
             bool support=identity.Hero==HeroId.Mira&&(slot==1||slot==2||slot==3);
-            bool defensive=(identity.Hero==HeroId.VoidKnight||identity.Hero==HeroId.Nerok||identity.Hero==HeroId.Kaelon||identity.Hero==HeroId.Rook)&&slot==1;
+            bool defensive=(identity.Hero==HeroId.VoidKnight||identity.Hero==HeroId.Nerok||identity.Hero==HeroId.Kaelon||identity.Hero==HeroId.Kryos||identity.Hero==HeroId.Rook)&&slot==1;
             if(!support&&!defensive&&spec.Radius>0&&spec.Range<=0)
             {
                 // The execution layer permits ground casts; AI must avoid empty circles.
                 if(target==null||HeroCombatRules.Distance(transform.position,target.transform.position)>spec.Radius*.92f)return false;
             }
-            if(brain!=null&&brain.Difficulty.Coordinated&&(identity.Hero==HeroId.Nerok||identity.Hero==HeroId.Elyra||identity.Hero==HeroId.Traveler)&&spec.Radius>0&&spec.Range>0)
+            if(brain!=null&&brain.Difficulty.Coordinated&&(identity.Hero==HeroId.Nerok||identity.Hero==HeroId.Elyra||identity.Hero==HeroId.Solaris||identity.Hero==HeroId.Traveler)&&spec.Radius>0&&spec.Range>0)
                 target=SelectAreaTarget(target,spec);
             if(slot==3&&!support&&spec.Radius>0&&spec.Windup>0&&brain!=null&&brain.Difficulty.Coordinated&&target!=null)
             {
@@ -132,7 +132,7 @@ namespace Alterverse.AI
                 if(!controlled&&!group&&!sensor.HasSteadyMotion&&target.Current>spec.Power)return false;
             }
             Vector3 direction = target != null ? transform.position-target.transform.position : transform.forward;
-            if(identity.Hero==HeroId.Timmy||identity.Hero==HeroId.VoidKnight)direction=-direction;
+            if(identity.Hero==HeroId.Timmy||identity.Hero==HeroId.VoidKnight||identity.Hero==HeroId.Kryos)direction=-direction;
             if (identity.Hero == HeroId.Veyr && (brain == null || brain.State == MobaBotBrain.BotState.Fight&&!brain.NeedsCombatReset)) direction = -direction;
             bool cast=execution.TryCast(slot,target,direction);
             if(cast&&slot==1&&identity.Hero==HeroId.Veyr&&brain!=null&&brain.Difficulty.Coordinated&&

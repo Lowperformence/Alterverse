@@ -111,6 +111,18 @@ namespace Alterverse.UI
                         new Color(.75f,.60f,.08f),new Color(.25f,.22f,.025f),
                         new Color(.34f,.28f,.075f),new Color(.10f,.085f,.025f),
                         new Color(1f,.92f,.38f),new Vector2(.81f,.63f),.33f,139,true,.62f,.55f);
+                case HeroId.Solaris: // Pyra Solaris — HELIOS-4 blazing solar corona and plasma rings
+                    return new WorldStyle(
+                        new Color(.095f,.032f,.008f),new Color(.025f,.008f,.004f),
+                        new Color(.96f,.42f,.08f),new Color(.38f,.12f,.02f),
+                        new Color(.52f,.22f,.04f),new Color(.18f,.06f,.015f),
+                        new Color(1f,.78f,.24f),new Vector2(.80f,.62f),.37f,151,true,.74f,.88f);
+                case HeroId.Kryos: // Kryos Vane — GLACIES-9 frozen ice-blue aurora and ring world
+                    return new WorldStyle(
+                        new Color(.010f,.045f,.085f),new Color(.003f,.012f,.028f),
+                        new Color(.08f,.68f,.95f),new Color(.03f,.24f,.42f),
+                        new Color(.14f,.54f,.78f),new Color(.04f,.18f,.32f),
+                        new Color(.42f,.95f,1f),new Vector2(.79f,.60f),.38f,163,true,.58f,.44f);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(hero),hero,"Hero needs its own origin-world style.");
             }

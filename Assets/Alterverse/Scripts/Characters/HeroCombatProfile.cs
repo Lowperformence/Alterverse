@@ -38,6 +38,8 @@ namespace Alterverse.Characters
             HeroId.Rook=>new HeroCombatStats(2.5f,.9f,6.9f,.45f,.7f),
             HeroId.Traveler=>new HeroCombatStats(6.2f,.92f,5.67f,.62f,.10f),
             HeroId.Nerok=>new HeroCombatStats(2.6f,.98f,6.5f,.85f,.3f),
+            HeroId.Solaris=>new HeroCombatStats(NewHeroesBalance.SolarisBasicRange,NewHeroesBalance.SolarisBasicInterval,NewHeroesBalance.SolarisMoveSpeed,.75f,.25f),
+            HeroId.Kryos=>new HeroCombatStats(NewHeroesBalance.KryosBasicRange,NewHeroesBalance.KryosBasicInterval,NewHeroesBalance.KryosMoveSpeed,.95f,.85f),
             _=>new HeroCombatStats(5.5f,1f,6f,.4f,.1f)
         };
 

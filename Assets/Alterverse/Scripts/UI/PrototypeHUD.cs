@@ -74,6 +74,8 @@ namespace Alterverse.UI
             if(h==HeroId.Nerok)return slot==0?CombatGlyph.Swing:slot==1?CombatGlyph.Dash:slot==2?CombatGlyph.Slam:CombatGlyph.Execute;
             if(h==HeroId.VoidKnight)return slot==0?CombatGlyph.NullCut:slot==1?CombatGlyph.Rift:slot==2?CombatGlyph.Shield:CombatGlyph.Execute;
             if(h==HeroId.Bolt7)return slot==0?CombatGlyph.PrismShot:slot==1?CombatGlyph.Dash:slot==2?CombatGlyph.Gravity:CombatGlyph.Volley;
+            if(h==HeroId.Solaris)return slot==0?CombatGlyph.PrismShot:slot==1?CombatGlyph.Invert:slot==2?CombatGlyph.Dash:CombatGlyph.Singularity;
+            if(h==HeroId.Kryos)return slot==0?CombatGlyph.Swing:slot==1?CombatGlyph.Shield:slot==2?CombatGlyph.Dash:CombatGlyph.Citadel;
             return CombatGlyph.ChronoBeam;
         }
         private void OnEnable()=>EnhancedTouchSupport.Enable();

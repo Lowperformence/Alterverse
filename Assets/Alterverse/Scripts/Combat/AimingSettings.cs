@@ -121,11 +121,12 @@ namespace Alterverse.Combat
             if(hero==HeroId.VoidKnight)return slot==1?AimType.Self:slot==2?AimType.Dash:slot==3?AimType.AreaCone:AimType.Melee;
             if (hero == HeroId.Timmy && (slot == 2 || slot == 3)) return AimType.Dash;
             if ((hero == HeroId.Veyr && slot == 2) || (hero == HeroId.Nyra && slot == 1) ||
-                (hero == HeroId.Elyra && slot == 2) || (hero == HeroId.Traveler && slot == 1)) return AimType.Dash;
+                (hero == HeroId.Elyra && slot == 2) || (hero == HeroId.Traveler && slot == 1) ||
+                (hero == HeroId.Solaris && slot == 2) || (hero == HeroId.Kryos && slot == 2)) return AimType.Dash;
             if (hero == HeroId.Mira && (slot == 1 || slot == 2)) return AimType.Ally;
-            if ((hero == HeroId.Kaelon || hero == HeroId.Rook || hero == HeroId.Nerok) && slot == 1) return AimType.Self;
+            if ((hero == HeroId.Kaelon || hero == HeroId.Rook || hero == HeroId.Nerok || hero == HeroId.Kryos) && slot == 1) return AimType.Self;
             if (ability.Radius > 0f) return ability.Range > 0f ? AimType.Area : AimType.SelfArea;
-            if ((hero == HeroId.Nyra || hero == HeroId.Traveler) && slot == 0) return AimType.Beam;
+            if ((hero == HeroId.Nyra || hero == HeroId.Traveler || hero == HeroId.Solaris) && slot == 0) return AimType.Beam;
             if ((hero == HeroId.Nerok && slot == 0) || (hero == HeroId.Kaelon && slot == 0) ||
                 (hero == HeroId.Veyr && slot == 1) || HeroAttackDelivery.IsRanged(hero)) return AimType.Projectile;
             return AimType.Melee;

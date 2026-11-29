@@ -350,6 +350,8 @@ namespace Alterverse.UI
             HeroId.Timmy => new Color(1f, .58f, .74f),
             HeroId.VoidKnight => new Color(1f, .18f, .32f),
             HeroId.Bolt7 => new Color(1f, .92f, .36f),
+            HeroId.Solaris => new Color(1f, .58f, .16f),
+            HeroId.Kryos => new Color(.28f, .92f, 1f),
             _ => new Color(.33f, .82f, 1f)
         };
         private void UpdateRenderTarget()

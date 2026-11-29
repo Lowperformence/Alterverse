@@ -156,11 +156,11 @@ namespace Alterverse.Visuals
         private void CaptureOriginalWeaponRenderers()
         {
             baseRenderers.Clear();
-            // BOLT-7 keeps both weapons in one rigidly skinned body mesh.
-            // The overlay filters weapon-bone triangles; it never changes body materials.
-            if(GetComponent<HeroIdentity>()?.Hero==HeroId.Bolt7)
+            HeroId? h=GetComponent<HeroIdentity>()?.Hero;
+            if(h==HeroId.Bolt7||h==HeroId.Solaris||h==HeroId.Kryos)
             {
-                Transform body=FindRecursive(visualRoot,"BOLT7_LOD0");
+                string lodName=h==HeroId.Bolt7?"BOLT7_LOD0":h==HeroId.Kryos?"Kryos_LOD0":"Solaris_LOD0";
+                Transform body=FindRecursive(visualRoot,lodName);
                 SkinnedMeshRenderer skin=body!=null?body.GetComponent<SkinnedMeshRenderer>():null;
                 if(skin!=null)baseRenderers.Add(new RendererState{Renderer=skin,Original=(Material[])skin.sharedMaterials.Clone(),CombinedBody=true});
                 return;

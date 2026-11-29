@@ -378,7 +378,7 @@ namespace Alterverse.AI
             {
                 var e=seen[i];
                 if(role==HeroId.Veyr&&EnemiesNear(e.Position,6f)==1)bias*=.55f;
-                if(role==HeroId.Kaelon||role==HeroId.Rook||role==HeroId.VoidKnight||role==HeroId.Nerok)
+                if(role==HeroId.Kaelon||role==HeroId.Kryos||role==HeroId.Rook||role==HeroId.VoidKnight||role==HeroId.Nerok)
                     for(int a=0;a<allyCount;a++)if(IsBackline(allies[a].Role)&&FlatSqr(allies[a].Position-e.Position)<12f){bias*=.45f;break;}
                 break;
             }
@@ -397,8 +397,10 @@ namespace Alterverse.AI
             {
                 HeroId.Veyr=>2.75f,
                 HeroId.Kaelon=>-.35f,
+                HeroId.Kryos=>.35f,
                 HeroId.Nyra=>2.05f,
                 HeroId.Elyra=>.75f,
+                HeroId.Solaris=>1.05f,
                 HeroId.Mira=>-2.35f,
                 HeroId.Rook=>-1.45f,
                 HeroId.Traveler=>1.35f,
@@ -416,6 +418,7 @@ namespace Alterverse.AI
                 float range=role switch
                 {
                     HeroId.Kaelon=>1.50f,
+                    HeroId.Kryos=>1.55f,
                     HeroId.Rook=>1.80f,
                     HeroId.Veyr=>1.45f,
                     HeroId.Nerok=>1.65f,
@@ -424,6 +427,7 @@ namespace Alterverse.AI
                     HeroId.Nyra=>5.75f,
                     HeroId.Bolt7=>5.65f,
                     HeroId.Elyra=>5.20f,
+                    HeroId.Solaris=>5.30f,
                     HeroId.Traveler=>4.75f,
                     _=>1.65f
                 };
@@ -437,7 +441,7 @@ namespace Alterverse.AI
                 {
                     for(int i=0;i<allyCount;i++)
                     {
-                        if(allies[i].Role!=HeroId.Kaelon&&allies[i].Role!=HeroId.Rook&&allies[i].Role!=HeroId.VoidKnight&&allies[i].Role!=HeroId.Nerok)continue;
+                        if(allies[i].Role!=HeroId.Kaelon&&allies[i].Role!=HeroId.Kryos&&allies[i].Role!=HeroId.Rook&&allies[i].Role!=HeroId.VoidKnight&&allies[i].Role!=HeroId.Nerok)continue;
                         if(FlatSqr(allies[i].Position-objective)>12f*12f)continue;
                         // Never walk ahead of the nearby frontline to acquire range.
                         float ahead=Vector3.Dot(point-(allies[i].Position-forward*1.9f),forward);
@@ -448,7 +452,7 @@ namespace Alterverse.AI
             }
             else
             {
-                float depth=role==HeroId.Mira?3.35f:IsBackline(role)?2.9f:role==HeroId.Rook?.9f:role==HeroId.Kaelon?.25f:1.15f;
+                float depth=role==HeroId.Mira?3.35f:IsBackline(role)?2.9f:role==HeroId.Rook?.9f:(role==HeroId.Kaelon||role==HeroId.Kryos)?.25f:1.15f;
                 point-=forward*Mathf.Max(.15f,depth+slotDepth);
             }
 
@@ -484,7 +488,7 @@ namespace Alterverse.AI
             best.y=position.y;return best;
         }
 
-        public static bool IsBackline(HeroId role)=>role==HeroId.Nyra||role==HeroId.Elyra||role==HeroId.Mira||role==HeroId.Traveler||role==HeroId.Bolt7;
+        public static bool IsBackline(HeroId role)=>role==HeroId.Nyra||role==HeroId.Elyra||role==HeroId.Solaris||role==HeroId.Mira||role==HeroId.Traveler||role==HeroId.Bolt7;
         private static float RolePower(HeroId role)
         {
             // Both teams are evaluated from the current hero catalog. Fixed role

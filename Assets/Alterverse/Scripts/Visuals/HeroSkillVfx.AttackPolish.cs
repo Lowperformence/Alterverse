@@ -26,6 +26,8 @@ namespace Alterverse.Visuals
             if(hero==HeroId.Nyra)return SivraSkillColor(slot);
             if(hero==HeroId.Traveler&&slot>=0)return TravelerColor(slot);
             if(hero==HeroId.Bolt7)return slot==3?new Color(1f,.78f,.24f,.92f):new Color(1f,.64f,.20f,.86f);
+            if(hero==HeroId.Solaris)return slot==3?new Color(1f,.66f,.16f,.94f):new Color(1f,.52f,.12f,.90f);
+            if(hero==HeroId.Kryos)return slot==3?new Color(.35f,.94f,1f,.94f):new Color(.20f,.86f,1f,.88f);
             if(hero==HeroId.VoidKnight)return slot==3?new Color(.82f,.28f,1f,.92f):new Color(.66f,.20f,1f,.88f);
             if(hero==HeroId.Timmy)return new Color(.28f,.88f,1f,.88f);
             if(hero==HeroId.Rook)return new Color(1f,.38f,.09f,.85f);
@@ -39,9 +41,9 @@ namespace Alterverse.Visuals
         private static void PolishCast(GameObject actor,int slot)
         {
             HeroId hero=Hero(actor);
-            bool guard=slot==1&&(hero==HeroId.VoidKnight||hero==HeroId.Kaelon||hero==HeroId.Nerok||hero==HeroId.Bolt7);
+            bool guard=slot==1&&(hero==HeroId.VoidKnight||hero==HeroId.Kaelon||hero==HeroId.Nerok||hero==HeroId.Bolt7||hero==HeroId.Kryos);
             HeroFxSprite sprite=guard?HeroFxSprite.ShieldGlyph:
-                hero==HeroId.Nyra||hero==HeroId.Bolt7?HeroFxSprite.Muzzle:
+                hero==HeroId.Nyra||hero==HeroId.Bolt7||hero==HeroId.Solaris?HeroFxSprite.Muzzle:
                 hero==HeroId.Mira?HeroFxSprite.SoftStar:
                 hero==HeroId.Elyra||hero==HeroId.Traveler?HeroFxSprite.Rune:HeroFxSprite.Flare;
             Color tint=AttackColour(actor,slot);

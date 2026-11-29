@@ -62,7 +62,13 @@ namespace Alterverse.Shop
             new(HeroId.VoidKnight,"ROYAL WHITE RIFT","Rift Edge Greatsword","Reinweißes Großschwert mit violett-goldenem Diamant-Wabenmuster. Rein kosmetisch.",new Color(.96f,.94f,1f),1),
 
             new(HeroId.Bolt7,"CYBER PINK BARRAGE","Gatling & Grenade Launcher","Knalliges Cyber-Pink mit markanten Rennstreifen und Tech-Chevrons. Rein kosmetisch.",new Color(1f,.14f,.66f),0),
-            new(HeroId.Bolt7,"TOXIC GREEN BARRAGE","Gatling & Grenade Launcher","Leuchtendes Giftgrün mit hexagonalem Reaktor-Wabenmuster. Rein kosmetisch.",new Color(.14f,1f,.26f),1)
+            new(HeroId.Bolt7,"TOXIC GREEN BARRAGE","Gatling & Grenade Launcher","Leuchtendes Giftgrün mit hexagonalem Reaktor-Wabenmuster. Rein kosmetisch.",new Color(.14f,1f,.26f),1),
+
+            new(HeroId.Solaris,"SUPERNOVA GOLD","Twin Solar Lances","Strahlendes Sonnengold mit feurigem Korona-Streifenmuster. Rein kosmetisch.",new Color(1f,.78f,.14f),0),
+            new(HeroId.Solaris,"ECLIPSE VIOLET","Twin Solar Lances","Leuchtendes Astral-Violett mit kristallinem Sternen-Wabenmuster. Rein kosmetisch.",new Color(.76f,.18f,1f),1),
+
+            new(HeroId.Kryos,"AURORA EMERALD","Frost Halberd & Aegis","Leuchtendes Polarlicht-Smaragdgrün mit scharfem Gletscher-Streifenmuster. Rein kosmetisch.",new Color(.10f,1f,.48f),0),
+            new(HeroId.Kryos,"BLOODFROST CRIMSON","Frost Halberd & Aegis","Blutrotes Permafrost-Eis mit kristallinem Waben-Gittermuster. Rein kosmetisch.",new Color(1f,.10f,.22f),1)
         };
 
         public static WeaponSkinItem For(HeroId hero)=>For(hero,0);

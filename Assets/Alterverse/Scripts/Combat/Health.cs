@@ -9,6 +9,8 @@ namespace Alterverse.Combat
         private float HeroBaseShieldCapacity => GetComponent<Alterverse.Characters.HeroIdentity>()?.Hero switch
         {
             Alterverse.Characters.HeroId.Bolt7 => Alterverse.Characters.Bolt7Balance.Shield,
+            Alterverse.Characters.HeroId.Solaris => Alterverse.Characters.NewHeroesBalance.SolarisShield,
+            Alterverse.Characters.HeroId.Kryos => Alterverse.Characters.NewHeroesBalance.KryosShield,
             Alterverse.Characters.HeroId.VoidKnight => 90f,
             Alterverse.Characters.HeroId.Nerok => 120f,
             Alterverse.Characters.HeroId.Veyr => 100f,

@@ -139,11 +139,12 @@ namespace Alterverse.Audio
             bool novaAudio=UsesNovaAudio(hero,action);
             float cooldown=novaAudio&&ultimate&&phase==0?.06f:ultimate&&phase==0?1f:phase==2?.045f:ultimate&&hero==2?.06f:phase==1?.065f:.08f;
             int cue=Cue(hero,action,phase);
+            float pitch=CombatSoundPalette.For(identity.Hero).Pitch;
             if(novaAudio&&phase==1&&Alterverse.Visuals.SivraNovaVfx.ScheduleImpactAudio(actor,action-1,position,
-                ()=>DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,1f,actor.GetEntityId().GetHashCode())))return;
+                ()=>DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,pitch,actor.GetEntityId().GetHashCode())))return;
             if(lightningAudio&&phase==1&&Alterverse.Visuals.TravelerLightningVfx.ScheduleImpactAudio(actor,action-1,position,
-                ()=>DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,1f,actor.GetEntityId().GetHashCode())))return;
-            DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,1f,actor.GetEntityId().GetHashCode());
+                ()=>DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,pitch,actor.GetEntityId().GetHashCode())))return;
+            DimensionAudio.PlayHero(cue,gain*attenuation,local?2:ultimate?1:0,cooldown,pan,pitch,actor.GetEntityId().GetHashCode());
         }
         // A confirmed hero kill is feedback for its owner, independent of camera visibility.
         public static void ConfirmedKill(GameObject killer,bool relay=true)
