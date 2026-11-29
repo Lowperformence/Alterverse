@@ -10,7 +10,7 @@ namespace Alterverse.UI
         void OpenAvatarStore()=>OpenStoreSection(false);
         void OpenStoreSection(bool shards)
         {
-            skinShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;
+            skinShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;
             shardShop=shards;
             shopMessage="";
             SetPage(Page.Shop);

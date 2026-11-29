@@ -40,7 +40,7 @@ namespace Alterverse.UI
         private int selectedHero, shopAvatarIndex, battlePassPageStart=1, battlePassPreviewLevel=1, weaponSkinVariant;
         private int playArenaBrowseIndex=-1,mapShopPageStart;
         private bool battlePassPreviewPremium;
-        private bool skinShop=true,shardShop,itemShop,weaponShop,mapShop,battlePassShop,heroShop,cosmeticBusy;
+        private bool skinShop=true,shardShop,itemShop,weaponShop,mapShop,battlePassShop,heroShop,rouletteShop,cosmeticBusy;
         private float pageChangedAt, launchAt, menuWidth = 1280;
         private bool shopPurchasePending;
         private string profileMessage = "", shopMessage = "", launchMessage = "";
@@ -172,7 +172,7 @@ namespace Alterverse.UI
             if (page == Page.Play && onlineFlow != null &&
                 (onlineFlow.Busy || onlineFlow.IsSearching || !string.IsNullOrEmpty(onlineFlow.LastError)))
                 launchMessage = onlineFlow.Status;
-            bool previewSkin=page==Page.Shop&&skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop;
+            bool previewSkin=page==Page.Shop&&skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop&&!rouletteShop;
             bool previewInventory=page==Page.Inventory&&collection.InventoryPreview;
             bool previewWeapon=page==Page.Shop&&weaponShop;
             bool previewPremiumHero=page==Page.Shop&&heroShop;
@@ -790,7 +790,7 @@ namespace Alterverse.UI
                 if(heroOwned)SetPage(Page.Play);
                 else
                 {
-                    heroShop=true;skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=false;
+                    heroShop=true;skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=rouletteShop=false;
                     SetPage(Page.Shop);
                 }
             }
@@ -826,7 +826,7 @@ namespace Alterverse.UI
             weaponSkinVariant=0;
             HeroId hero=(HeroId)selectedHero;
             if(HeroUnlockInventory.Owned(hero))PlayerHeroSelection.Select(hero);
-            bool previewSkin=page==Page.Shop&&skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop;
+            bool previewSkin=page==Page.Shop&&skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop&&!rouletteShop;
             bool previewInventory=page==Page.Inventory&&collection.InventoryPreview;
             bool previewWeapon=page==Page.Shop&&weaponShop;
             showcase.Present(hero,true,
@@ -837,30 +837,34 @@ namespace Alterverse.UI
         private void DrawShop()
         {
             if(shopMessage=="Saving purchase…"||PaidShardCommerce.Spending)shopMessage=PaidShardCommerce.Instance?.Status??shopMessage;
-            Heading("Store","Cosmetics, premium heroes, arenas, shards, battle supply and seasonal progression.");
-            float tabW=104f,tabGap=7f;
-            bool avatarShop=!skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop;
+            Heading("Store","Cosmetics, premium heroes, arenas, shards, roulette, battle supply and seasonal progression.");
+            float tabW=94f,tabGap=6f;
+            bool avatarShop=!skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop&&!rouletteShop;
             if(theme.Action(new Rect(Left,204,tabW,52),"COSMETICS",selected:skinShop))
-            {skinShop=true;shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;shopMessage="";}
+            {skinShop=true;shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;shopMessage="";}
             if(theme.Action(new Rect(Left+(tabW+tabGap),204,tabW,52),"AVATARS",selected:avatarShop))
-            {skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;shopMessage="";}
+            {skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;shopMessage="";}
             theme.Label(new Rect(Right-264,116,264,42),collection.BalanceText((HeroId)selectedHero),theme.Small);
             Rect shardTab=new Rect(Left+(tabW+tabGap)*2,204,tabW,52);
             if(theme.Action(shardTab,"SHARDS",selected:shardShop,accent:ShardShopVisualOverlay.TabAccent))
-            {skinShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;shardShop=true;shopMessage="";}
+            {skinShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;shardShop=true;shopMessage="";}
             ShardShopVisualOverlay.DrawTabSparkles(shardTab,shardShop);
             if(theme.Action(new Rect(Left+(tabW+tabGap)*3,204,tabW,52),"WEAPONS",selected:weaponShop))
-            {skinShop=shardShop=itemShop=mapShop=battlePassShop=heroShop=false;weaponShop=true;shopMessage="";}
+            {skinShop=shardShop=itemShop=mapShop=battlePassShop=heroShop=rouletteShop=false;weaponShop=true;shopMessage="";}
             if(theme.Action(new Rect(Left+(tabW+tabGap)*4,204,tabW,52),"HERO",selected:heroShop))
-            {skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=false;heroShop=true;shopMessage="";}
+            {skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=rouletteShop=false;heroShop=true;shopMessage="";}
             if(theme.Action(new Rect(Left+(tabW+tabGap)*5,204,tabW,52),"MAPS",selected:mapShop))
-            {skinShop=shardShop=itemShop=weaponShop=battlePassShop=heroShop=false;mapShop=true;shopMessage="";}
+            {skinShop=shardShop=itemShop=weaponShop=battlePassShop=heroShop=rouletteShop=false;mapShop=true;shopMessage="";}
             float wideX=Left+(tabW+tabGap)*6;
-            if(theme.Action(new Rect(wideX,204,138,52),"BATTLE ITEM",selected:itemShop))
-            {skinShop=shardShop=weaponShop=mapShop=battlePassShop=heroShop=false;itemShop=true;shopMessage="";}
-            if(theme.Action(new Rect(wideX+145,204,138,52),"BATTLE PASS",selected:battlePassShop))
-            {skinShop=shardShop=itemShop=weaponShop=mapShop=heroShop=false;battlePassShop=true;shopMessage="";}
+            if(theme.Action(new Rect(wideX,204,118,52),"BATTLE ITEM",selected:itemShop))
+            {skinShop=shardShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;itemShop=true;shopMessage="";}
+            if(theme.Action(new Rect(wideX+124,204,118,52),"BATTLE PASS",selected:battlePassShop))
+            {skinShop=shardShop=itemShop=weaponShop=mapShop=heroShop=rouletteShop=false;battlePassShop=true;shopMessage="";}
+            Rect rouletteTab=new Rect(wideX+248,204,116,52);
+            if(theme.Action(rouletteTab,"ROULETTE",selected:rouletteShop,accent:new Color(.11f,.85f,.36f,1f)))
+            {skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;rouletteShop=true;shopMessage="";}
 
+            if(rouletteShop){DrawRouletteShop();return;}
             if(heroShop){DrawPremiumHeroShop();return;}
             if(battlePassShop){DrawBattlePassShop();return;}
             if(itemShop){DrawBattleItemShop();return;}
@@ -1382,7 +1386,7 @@ namespace Alterverse.UI
                 if(theme.Action(avatar,"",selected:PlayerProfile.Avatar==avatarId)) PlayerProfile.Avatar=avatarId;
                 AvatarBadgeRenderer.Draw(new Rect(avatar.x+5,avatar.y+5,42,44),avatarId,Texture2D.whiteTexture,Time.unscaledTime);
             }
-            if (theme.Action(new Rect(Left+identityWidth-112,592,88,54),"MORE")){skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=false;SetPage(Page.Shop);}
+            if (theme.Action(new Rect(Left+identityWidth-112,592,88,54),"MORE")){skinShop=shardShop=itemShop=weaponShop=mapShop=battlePassShop=heroShop=rouletteShop=false;SetPage(Page.Shop);}
             float x=Left+identityWidth+32,w=ContentWidth-identityWidth-32;
             ProfileStats stats=ProfileStatsSummary.Current;
             theme.Label(new Rect(x,230,w,36),"Lifetime record",theme.Heading);

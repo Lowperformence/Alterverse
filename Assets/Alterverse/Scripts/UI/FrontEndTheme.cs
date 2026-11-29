@@ -317,7 +317,7 @@ namespace Alterverse.UI
             return Event.current != null && Event.current.type == EventType.Repaint;
         }
 
-        private static void RoundedFill(Rect rect, Color color)
+        internal static void RoundedFill(Rect rect, Color color)
         {
             if (!CanPaintRounded()) return;
             EnsureRoundedStyles();
@@ -327,7 +327,7 @@ namespace Alterverse.UI
             GUI.color = before;
         }
 
-        private static void RoundedOutline(Rect rect, Color color)
+        internal static void RoundedOutline(Rect rect, Color color)
         {
             if (!CanPaintRounded()) return;
             EnsureRoundedStyles();

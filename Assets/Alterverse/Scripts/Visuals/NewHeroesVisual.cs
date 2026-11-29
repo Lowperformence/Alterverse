@@ -171,26 +171,52 @@ namespace Alterverse.Visuals
         }
     }
 
+    [DefaultExecutionOrder(1100)]
     public sealed class NewHeroVisual : MonoBehaviour
     {
-        public const float ModelScale = 0.72f;
+        public const float ModelScale = 0.85f;
+        private static Texture2D microNormalMap;
+        private static Texture2D solarBaseMap;
+        private static Texture2D kryosBaseMap;
+
         private readonly Dictionary<string, AuthoredRigModel.Clip> clips = new();
         private AuthoredRigModel model;
         private Transform visualRoot, gatlingMuzzle, grenadeMuzzle, heavyContact, vfxCore;
+        private Vector3 basePosition;
         private HeroMotor motor;
         private Health health;
         private HeroIdentity identity;
+        private CoopHeroSlot replicaSlot;
+        private readonly HeroPresentationBuffer presentation = new();
         private Vector3 lastPosition, snapshotPosition, smoothPlanarVelocity;
         private bool hasLastPosition, hasSnapshotPosition, wasDead, firing;
-        private float fireHoldUntil, oneShotUntil, oneShotDuration;
+        private float fireHoldUntil, oneShotUntil, oneShotDuration, displayedSpeed, walkTime;
         private string activeOneShot;
         private Material[] materials;
+
+        private bool RemoteReplica => replicaSlot != null && CoopAuthority.Active &&
+            !CoopAuthority.LocalHasServerAuthority && !replicaSlot.IsLocalHuman;
+
+        public bool HasNetworkPresentation => isActiveAndEnabled && visualRoot != null && RemoteReplica && presentation.Ready;
+        public Vector3 PresentedPosition { get; private set; }
+        public Quaternion PresentedRotation { get; private set; } = Quaternion.identity;
 
         public Transform GatlingMuzzle => gatlingMuzzle != null ? gatlingMuzzle : transform;
         public Transform GrenadeMuzzle => grenadeMuzzle != null ? grenadeMuzzle : transform;
         public Transform HeavyContact => heavyContact != null ? heavyContact : transform;
         public Transform VfxCore => vfxCore != null ? vfxCore : transform;
         public Transform WeaponRoot => visualRoot != null ? visualRoot : transform;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            if (microNormalMap != null) Destroy(microNormalMap);
+            if (solarBaseMap != null) Destroy(solarBaseMap);
+            if (kryosBaseMap != null) Destroy(kryosBaseMap);
+            microNormalMap = null;
+            solarBaseMap = null;
+            kryosBaseMap = null;
+        }
 
         public static void NotifyBasicShot(GameObject actor) => actor?.GetComponent<NewHeroVisual>()?.TriggerBasic();
         public static void NotifySkill(GameObject actor, int slot) => actor?.GetComponent<NewHeroVisual>()?.TriggerSkill(slot);
@@ -203,14 +229,31 @@ namespace Alterverse.Visuals
             return v;
         }
 
+        public void ReceivePresentationSnapshot(Vector3 position, Quaternion rotation, bool discontinuity, bool forcedMoving, float sampledAt = float.NaN)
+        {
+            replicaSlot ??= GetComponent<CoopHeroSlot>();
+            if (!RemoteReplica) return;
+            bool reset = discontinuity || !presentation.Ready;
+            if (float.IsNaN(sampledAt)) presentation.Push(position, rotation, Time.unscaledTime, reset);
+            else presentation.PushRemote(position, rotation, sampledAt, Time.unscaledTime, reset);
+            if (reset)
+            {
+                PresentedPosition = lastPosition = position;
+                PresentedRotation = rotation;
+                displayedSpeed = walkTime = 0f;
+            }
+        }
+
         private void Awake() => EnsureBuilt();
         private void Start() => EnsureBuilt();
 
         public void EnsureBuilt()
         {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { enabled = false; return; }
             identity = GetComponent<HeroIdentity>();
             motor = GetComponent<HeroMotor>();
             health = GetComponent<Health>();
+            replicaSlot = GetComponent<CoopHeroSlot>();
             if (visualRoot != null && model != null) return;
 
             Transform old = transform.Find("StylizedHeroVisual");
@@ -222,7 +265,9 @@ namespace Alterverse.Visuals
             root.layer = gameObject.layer;
             visualRoot = root.transform;
             visualRoot.SetParent(transform, false);
+            visualRoot.localPosition = Vector3.down * 0.98f;
             visualRoot.localScale = Vector3.one * ModelScale;
+            basePosition = visualRoot.localPosition;
 
             HeroId hero = identity != null ? identity.Hero : HeroId.Solaris;
             string folder = hero == HeroId.Kryos ? "Kryos" : "Solaris";
@@ -240,13 +285,30 @@ namespace Alterverse.Visuals
                 if (clip != null && !string.IsNullOrEmpty(clip.name))
                     clips[clip.name] = clip;
 
-            Sample("Idle", 0f, true);
+            GroundedIdle();
             GetComponent<OriginalWeaponColorwayState>()?.Sync(identity);
+        }
+
+        private void GroundedIdle()
+        {
+            activeOneShot = null;
+            oneShotUntil = fireHoldUntil = walkTime = displayedSpeed = 0f;
+            firing = false;
+            lastPosition = transform.position;
+            hasLastPosition = true;
+            presentation.Clear();
+            PresentedPosition = transform.position;
+            PresentedRotation = transform.rotation;
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = basePosition;
+                visualRoot.localRotation = Quaternion.identity;
+            }
+            Sample("Idle", 0f, true);
         }
 
         private void ConfigureMaterials(GameObject instance, HeroId hero)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
             var list = new List<Material>();
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
@@ -257,8 +319,7 @@ namespace Alterverse.Visuals
                 for (int i = 0; i < mats.Length; i++)
                 {
                     string matName = names[i] ?? "Armor";
-                    var m = new Material(shader) { name = hero + "_" + matName };
-                    ApplyPalette(m, hero, matName);
+                    var m = CreateHeroMaterial(hero, matName);
                     mats[i] = m;
                     list.Add(m);
                 }
@@ -267,65 +328,158 @@ namespace Alterverse.Visuals
             materials = list.ToArray();
         }
 
-        private static void ApplyPalette(Material m, HeroId hero, string matName)
+        private static Texture2D EnsureMicroNormalMap()
+        {
+            if (microNormalMap != null) return microNormalMap;
+            const int size = 256;
+            microNormalMap = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+            {
+                name = "DF_HeroArmorMicroNormal",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size;
+                    // Hexagonal micro-weave + brushed armor seam normal map
+                    float hexX = Mathf.Sin((u * 24f + (y & 1) * 0.5f) * Mathf.PI * 2f) * 0.14f;
+                    float hexY = Mathf.Cos(v * 24f * Mathf.PI * 2f) * 0.14f;
+                    float seamX = (x % 64 == 0) ? 0.32f : (x % 64 == 1) ? -0.32f : 0f;
+                    float seamY = (y % 64 == 0) ? 0.32f : (y % 64 == 1) ? -0.32f : 0f;
+                    float nx = Mathf.Clamp(hexX + seamX, -0.8f, 0.8f);
+                    float ny = Mathf.Clamp(hexY + seamY, -0.8f, 0.8f);
+                    float nz = Mathf.Sqrt(Mathf.Max(0.2f, 1f - nx * nx - ny * ny));
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt((nx * 0.5f + 0.5f) * 255f), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt((ny * 0.5f + 0.5f) * 255f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt((nz * 0.5f + 0.5f) * 255f), 0, 255);
+                    pixels[y * size + x] = new Color32(r, g, b, r);
+                }
+            }
+            microNormalMap.SetPixels32(pixels);
+            microNormalMap.Apply(true, false);
+            return microNormalMap;
+        }
+
+        private static Texture2D EnsureSurfaceAlbedoMap(bool kryos)
+        {
+            ref Texture2D target = ref (kryos ? ref kryosBaseMap : ref solarBaseMap);
+            if (target != null) return target;
+            const int size = 256;
+            target = new Texture2D(size, size, TextureFormat.RGBA32, true, false)
+            {
+                name = kryos ? "DF_KryosSurfaceMap" : "DF_SolarisSurfaceMap",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size;
+                    float brushed = 0.94f + 0.06f * Mathf.Sin((u * 32f + v * 8f) * Mathf.PI * 2f);
+                    float facet = kryos
+                        ? 0.92f + 0.08f * Mathf.Abs(Mathf.Sin((u * 10f - v * 10f) * Mathf.PI))
+                        : 0.93f + 0.07f * Mathf.Cos(u * 16f * Mathf.PI) * Mathf.Sin(v * 16f * Mathf.PI);
+                    bool panelGroove = (x % 64 == 0) || (y % 64 == 0);
+                    float shade = Mathf.Clamp01(brushed * facet * (panelGroove ? 0.82f : 1f));
+                    byte c = (byte)Mathf.RoundToInt(shade * 255f);
+                    pixels[y * size + x] = new Color32(c, c, c, 255);
+                }
+            }
+            target.SetPixels32(pixels);
+            target.Apply(true, false);
+            return target;
+        }
+
+        private static Material CreateHeroMaterial(HeroId hero, string matName)
         {
             bool kryos = hero == HeroId.Kryos;
             Color baseCol;
             Color emission = Color.black;
             float metallic = 0.45f;
-            float smoothness = 0.62f;
+            float smoothness = 0.58f;
 
             if (matName.Contains("Amber") || matName.Contains("Eyes"))
             {
-                baseCol = kryos ? new Color(0.28f, 0.94f, 1f) : new Color(1f, 0.58f, 0.10f);
-                emission = kryos ? new Color(0.22f, 1.45f, 1.95f) : new Color(2.1f, 0.85f, 0.14f);
-                metallic = 0.15f;
-                smoothness = 0.90f;
+                baseCol = kryos ? new Color(0.24f, 0.94f, 1.00f) : new Color(1.00f, 0.62f, 0.12f);
+                emission = kryos ? new Color(0.20f, 1.35f, 1.85f) : new Color(1.95f, 0.82f, 0.15f);
+                metallic = 0.18f;
+                smoothness = 0.86f;
             }
             else if (matName.Contains("Visor"))
             {
-                baseCol = kryos ? new Color(0.12f, 0.76f, 0.98f) : new Color(1f, 0.36f, 0.08f);
-                emission = kryos ? new Color(0.15f, 0.95f, 1.45f) : new Color(1.55f, 0.42f, 0.08f);
+                baseCol = kryos ? new Color(0.10f, 0.78f, 0.98f) : new Color(1.00f, 0.38f, 0.08f);
+                emission = kryos ? new Color(0.14f, 0.92f, 1.40f) : new Color(1.50f, 0.44f, 0.08f);
                 metallic = 0.25f;
-                smoothness = 0.92f;
+                smoothness = 0.88f;
             }
             else if (matName.Contains("Gold") || matName.Contains("Accent"))
             {
-                baseCol = kryos ? new Color(0.74f, 0.88f, 0.98f) : new Color(0.98f, 0.74f, 0.22f);
-                emission = kryos ? new Color(0.06f, 0.14f, 0.22f) : new Color(0.24f, 0.14f, 0.02f);
-                metallic = 0.85f;
-                smoothness = 0.78f;
+                baseCol = kryos ? new Color(0.76f, 0.89f, 0.98f) : new Color(0.96f, 0.72f, 0.22f);
+                emission = kryos ? new Color(0.05f, 0.12f, 0.20f) : new Color(0.20f, 0.11f, 0.02f);
+                metallic = 0.84f;
+                smoothness = 0.74f;
             }
             else if (matName.Contains("Ivory") || matName.Contains("Armor"))
             {
-                baseCol = kryos ? new Color(0.16f, 0.36f, 0.58f) : new Color(0.68f, 0.14f, 0.12f);
-                metallic = 0.42f;
-                smoothness = 0.64f;
+                baseCol = kryos ? new Color(0.15f, 0.36f, 0.58f) : new Color(0.74f, 0.14f, 0.12f);
+                metallic = 0.46f;
+                smoothness = 0.62f;
             }
             else if (matName.Contains("Steel"))
             {
-                baseCol = kryos ? new Color(0.32f, 0.44f, 0.56f) : new Color(0.28f, 0.22f, 0.24f);
+                baseCol = kryos ? new Color(0.32f, 0.45f, 0.58f) : new Color(0.26f, 0.20f, 0.22f);
                 metallic = 0.78f;
-                smoothness = 0.70f;
+                smoothness = 0.66f;
             }
             else
             {
-                // Mechanism_Graphite
-                baseCol = kryos ? new Color(0.09f, 0.15f, 0.24f) : new Color(0.12f, 0.09f, 0.11f);
-                metallic = 0.58f;
-                smoothness = 0.54f;
+                // Mechanism_Graphite / Undersuit
+                baseCol = kryos ? new Color(0.06f, 0.11f, 0.18f) : new Color(0.09f, 0.06f, 0.08f);
+                metallic = 0.42f;
+                smoothness = 0.46f;
             }
 
+            Material m = RuntimeShaderLibrary.Create(baseCol, false, metallic, smoothness, emission);
+            if (m == null)
+            {
+                Shader fallback = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                m = new Material(fallback);
+            }
+            m.name = hero + "_" + matName;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
             if (m.HasProperty("_Color")) m.SetColor("_Color", baseCol);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
+
+            Texture2D albedo = EnsureSurfaceAlbedoMap(kryos);
+            if (albedo != null)
+            {
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", albedo);
+                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", albedo);
+            }
+
+            Texture2D normal = EnsureMicroNormalMap();
+            if (normal != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normal);
+                m.EnableKeyword("_NORMALMAP");
+                if (m.HasProperty("_NormalEncoding")) m.SetFloat("_NormalEncoding", 0f);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.45f);
+            }
+
             if (emission.maxColorComponent > 0.001f && m.HasProperty("_EmissionColor"))
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", emission);
             }
+            return m;
         }
 
         private void TriggerBasic()
@@ -358,27 +512,55 @@ namespace Alterverse.Visuals
         private void LateUpdate()
         {
             if (model == null) return;
+            float now = health == null ? Time.unscaledTime : Time.time;
+            float dt = Mathf.Max(0.001f, health == null ? Time.unscaledDeltaTime : Time.deltaTime);
+
+            Vector3 presented = transform.position;
+            Quaternion rotation = transform.rotation;
+            if (RemoteReplica && presentation.Ready)
+                presentation.Evaluate(Time.unscaledTime, out presented, out rotation);
+            PresentedPosition = presented;
+            PresentedRotation = rotation;
+
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = basePosition + transform.InverseTransformVector(presented - transform.position);
+                visualRoot.rotation = rotation;
+            }
+
             bool dead = health != null && health.IsDead;
             if (dead)
             {
-                if (!wasDead) { wasDead = true; oneShotDuration = clips.TryGetValue("Death", out var d) ? d.length : 1.5f; oneShotUntil = Time.time + oneShotDuration; }
-                float elapsed = oneShotDuration - Mathf.Max(0f, oneShotUntil - Time.time);
+                if (!wasDead)
+                {
+                    wasDead = true;
+                    oneShotDuration = clips.TryGetValue("Death", out var d) ? d.length : 1.5f;
+                    oneShotUntil = now + oneShotDuration;
+                }
+                float elapsed = oneShotDuration - Mathf.Max(0f, oneShotUntil - now);
                 Sample("Death", elapsed, false);
                 return;
             }
-            wasDead = false;
-            Vector3 velocity = ResolvePlanarVelocity();
+            if (wasDead)
+            {
+                wasDead = false;
+                GroundedIdle();
+            }
+
+            Vector3 velocity = ResolvePlanarVelocity(presented, dt);
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
+            displayedSpeed = RemoteReplica ? Mathf.Lerp(displayedSpeed, speed, 1f - Mathf.Exp(-12f * dt)) : speed;
             if (firing && Time.time >= fireHoldUntil) firing = false;
 
-            bool moving = speed > 0.15f;
-            if (moving) Sample("Walk", Time.time, true);
-            else Sample("Idle", Time.time, true);
+            bool moving = displayedSpeed * displayedSpeed > 0.15f;
+            walkTime += dt;
+            if (moving) Sample("Walk", walkTime, true);
+            else Sample("Idle", walkTime, true);
 
             if (Time.time < oneShotUntil && !string.IsNullOrEmpty(activeOneShot))
                 Sample(activeOneShot, oneShotDuration - (oneShotUntil - Time.time), false, moving);
             else if (firing)
-                Sample("Fire_Loop", Time.time, true, moving);
+                Sample("Fire_Loop", walkTime, true, moving);
         }
 
         private void Sample(string name, float time, bool loop, bool upperBodyOnly = false)
@@ -393,16 +575,14 @@ namespace Alterverse.Visuals
             model.Sample(clip, t, upperBodyOnly);
         }
 
-        private Vector3 ResolvePlanarVelocity()
+        private Vector3 ResolvePlanarVelocity(Vector3 currentPos, float dt)
         {
-            float dt = Mathf.Max(0.0001f, Time.deltaTime);
-            Vector3 delta = hasLastPosition ? (transform.position - lastPosition) / dt : Vector3.zero;
-            lastPosition = transform.position;
+            Vector3 delta = hasLastPosition ? (currentPos - lastPosition) / dt : Vector3.zero;
+            lastPosition = currentPos;
             hasLastPosition = true;
             delta.y = 0f;
 
-            var slot = GetComponent<CoopHeroSlot>();
-            if (slot != null && CoopAuthority.Active && !CoopAuthority.LocalHasServerAuthority && !slot.IsLocalHuman)
+            if (RemoteReplica)
             {
                 smoothPlanarVelocity = Vector3.Lerp(smoothPlanarVelocity, delta, 1f - Mathf.Exp(-14f * dt));
                 return smoothPlanarVelocity.sqrMagnitude > 0.0225f ? smoothPlanarVelocity : Vector3.zero;
