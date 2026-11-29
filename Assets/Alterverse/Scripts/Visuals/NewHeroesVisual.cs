@@ -195,6 +195,14 @@ namespace Alterverse.Visuals
         public static void NotifyBasicShot(GameObject actor) => actor?.GetComponent<NewHeroVisual>()?.TriggerBasic();
         public static void NotifySkill(GameObject actor, int slot) => actor?.GetComponent<NewHeroVisual>()?.TriggerSkill(slot);
 
+        public static NewHeroVisual Create(GameObject actor)
+        {
+            if (actor == null) return null;
+            var v = actor.GetComponent<NewHeroVisual>() ?? actor.AddComponent<NewHeroVisual>();
+            v.EnsureBuilt();
+            return v;
+        }
+
         private void Awake() => EnsureBuilt();
         private void Start() => EnsureBuilt();
 
