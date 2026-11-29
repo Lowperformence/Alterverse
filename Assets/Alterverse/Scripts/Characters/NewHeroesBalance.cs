@@ -53,6 +53,9 @@ namespace Alterverse.Characters
         public const float KryosBasicInterval = 0.98f;
         public const float KryosMoveSpeed = 6.25f;
         public const float KryosBasicWindup = 0.14f;
+        public const float KryosBasicSlowChance = 0.20f;
+        public const float KryosBasicSlow = 0.72f;
+        public const float KryosBasicSlowSeconds = 2f;
 
         public const float KryosPassiveShield = 15f;
         public const float KryosPassiveShieldSeconds = 2.5f;

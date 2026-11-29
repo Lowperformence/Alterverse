@@ -81,6 +81,23 @@ namespace Alterverse.Visuals
             Shards(actor, ground + Vector3.up * 0.35f, radius * 0.95f, 6);
         }
 
+        public static void KryosBasicHalberdSlash(GameObject actor, Vector3 impact)
+        {
+            if (actor == null) return;
+            Vector3 origin = actor.transform.position;
+            Vector3 forward = impact - origin;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = actor.transform.forward;
+            forward.Normalize();
+            Quaternion facing = Quaternion.LookRotation(forward, Vector3.up);
+            Vector3 p = Vector3.Lerp(Muzzle(actor), impact + Vector3.up * 0.22f, 0.55f);
+
+            HeroVfxPool.Emit(HeroFxShape.Slash, p, p, new Vector3(0.54f, 1f, 0.48f),
+                CryoCyan, 0.17f, HeroFxMotion.Sweep, facing, actor);
+            Fx(HeroFxShape.Slash, p + Vector3.up * 0.03f, CryoCore, 0.40f, 0.12f,
+                HeroFxMotion.Sweep, facing, actor);
+        }
+
         public static void KryosGlacialCleave(GameObject actor, Vector3 impact)
         {
             if (actor == null) return;
@@ -89,7 +106,7 @@ namespace Alterverse.Visuals
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.001f) forward = actor.transform.forward;
             forward.Normalize();
-            float range = Mathf.Max(2.2f, Vector3.Distance(origin, impact));
+            float range = Mathf.Max(1.8f, Vector3.Distance(origin, impact));
             KryosGlacialCleave(actor, origin, forward, range);
         }
 
@@ -100,15 +117,15 @@ namespace Alterverse.Visuals
             if (forward.sqrMagnitude < 0.001f) forward = actor.transform.forward;
             forward.Normalize();
             Quaternion facing = Quaternion.LookRotation(forward, Vector3.up);
-            Vector3 p = origin + forward * (range * 0.55f) + Vector3.up * 0.28f;
+            Vector3 p = origin + forward * Mathf.Min(1.05f, range * 0.45f) + Vector3.up * 0.26f;
 
-            HeroVfxPool.Emit(HeroFxShape.Slash, p, p, new Vector3(range * 0.92f, 1f, range * 0.82f),
-                CryoCyan, 0.26f, HeroFxMotion.Sweep, facing, actor);
-            Fx(HeroFxShape.Slash, p + Vector3.up * 0.08f, CryoCore, range * 0.76f, 0.20f,
+            HeroVfxPool.Emit(HeroFxShape.Slash, p, p, new Vector3(0.86f, 1f, 0.74f),
+                CryoCyan, 0.20f, HeroFxMotion.Sweep, facing, actor);
+            Fx(HeroFxShape.Slash, p + Vector3.up * 0.05f, CryoCore, 0.64f, 0.15f,
                 HeroFxMotion.Sweep, facing * Quaternion.Euler(0f, 180f, 0f), actor);
-            Fx(HeroFxShape.Hex, p, CryoIce, 0.65f, 0.22f, HeroFxMotion.Contract, Quaternion.Euler(25f, 0f, 0f), actor);
-            Fx(HeroFxShape.Cracks, Ground(p), CryoCyan, 0.62f, 0.24f, actor: actor);
-            Shards(actor, p, 0.85f, 3);
+            Fx(HeroFxShape.Hex, p, CryoIce, 0.48f, 0.18f, HeroFxMotion.Contract, Quaternion.Euler(25f, 0f, 0f), actor);
+            Fx(HeroFxShape.Cracks, Ground(p), CryoCyan, 0.46f, 0.20f, actor: actor);
+            Shards(actor, p, 0.52f, 2);
         }
 
         public static void KryosBastionAura(GameObject actor, Vector3 center, float radius)

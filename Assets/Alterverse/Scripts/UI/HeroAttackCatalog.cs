@@ -86,7 +86,7 @@ namespace Alterverse.UI
         private static string BasicEffect(HeroId hero)=>hero switch
         {
             HeroId.Solaris=>$"Twin wrist-mounted solar plasma lances. Passive (Solar Igniter): damaging ability hits superheat the target and grant Pyra a {NewHeroesBalance.SolarisPassiveShield:0}-point solar barrier for {NewHeroesBalance.SolarisPassiveShieldSeconds:0.#}s.",
-            HeroId.Kryos=>$"Heavy cryogenic halberd strike. Passive (Permafrost Armor): damaging ability hits chill the enemy and reinforce Kryos with a {NewHeroesBalance.KryosPassiveShield:0}-point cryo-shield for {NewHeroesBalance.KryosPassiveShieldSeconds:0.#}s.",
+            HeroId.Kryos=>$"Heavy cryogenic halberd strike with a {NewHeroesBalance.KryosBasicSlowChance*100f:0}% chance to slow enemies by {(1f-NewHeroesBalance.KryosBasicSlow)*100f:0}% for {NewHeroesBalance.KryosBasicSlowSeconds:0.#}s. Passive (Permafrost Armor): damaging ability hits chill the enemy and reinforce Kryos with a {NewHeroesBalance.KryosPassiveShield:0}-point cryo-shield for {NewHeroesBalance.KryosPassiveShieldSeconds:0.#}s.",
             HeroId.VoidKnight=>"Two-handed greatsword. Three confirmed basic hits prime a 30-point shield for 2s on the next damaging skill. Longer melee reach, slower swings and less health than a tank.",
             HeroId.Veyr=>"Fast melee pressure for finishing isolated targets.",
             HeroId.Timmy=>$"Short-range claw strike. Light Paws: base shield recharges {TimmyBalance.PassiveShieldRechargeMultiplier:0}x as fast. Damaging skill hits also grant {(TimmyBalance.PassiveSpeed-1f)*100:0}% speed for {TimmyBalance.PassiveSeconds:0.#}s, at most once every {TimmyBalance.PassiveCooldown:0.#}s.",

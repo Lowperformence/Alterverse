@@ -1024,7 +1024,7 @@ namespace Alterverse.Visuals
             {
                 case HeroId.VoidKnight:Slash(actor,impact,-1,true);break;
                 case HeroId.Veyr:Slash(actor,impact,-1);break;
-                case HeroId.Kryos:KryosGlacialCleave(actor,impact);break;
+                case HeroId.Kryos:KryosBasicHalberdSlash(actor,impact);break;
                 case HeroId.Kaelon:
                 case HeroId.Nerok:
                 case HeroId.Rook:HeavyContact(actor,impact,-1);break;

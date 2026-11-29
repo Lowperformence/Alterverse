@@ -323,8 +323,6 @@ namespace Alterverse.Combat
             else
             {
                 HeroCombatAudio.Cast(gameObject, p.Slot);
-                if (identity.Hero == HeroId.Kryos && p.Slot == 0)
-                    HeroSkillVfx.KryosGlacialCleave(gameObject, p.LaunchOrigin, p.Direction, p.Spec.castRange);
                 if (p.Hook)
                 {
                     HeroSkillVfx.SharkAnchor(gameObject, endpoint, flight, follow);

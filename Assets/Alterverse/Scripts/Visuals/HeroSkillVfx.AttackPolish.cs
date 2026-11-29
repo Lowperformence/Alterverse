@@ -69,7 +69,7 @@ namespace Alterverse.Visuals
                     hero==HeroId.Timmy?HeroFxSprite.SlashClaw:hero==HeroId.Nerok?HeroFxSprite.SlashLunge:
                     hero==HeroId.Rook||hero==HeroId.Bolt7?HeroFxSprite.Fireball:
                     opticVariant==1?HeroFxSprite.SlashHeavy:HeroFxSprite.SlashLight;
-                float size=(hero==HeroId.VoidKnight?slot<0?1.55f:2.1f:hero==HeroId.Rook||hero==HeroId.Bolt7?.86f:1.18f)*(opticVariant==2?1.14f:1f);
+                float size=(hero==HeroId.VoidKnight?slot<0?1.55f:2.1f:hero==HeroId.Kryos?slot<0?.58f:.78f:hero==HeroId.Rook||hero==HeroId.Bolt7?.86f:1.18f)*(opticVariant==2?1.14f:1f);
                 Vector3 p=Vector3.Lerp(from,to,.60f);
                 float tilt=opticVariant==1?-28f:opticVariant==2?24f:0f;
                 Quaternion plane=Face(actor.transform.position,point)*Quaternion.Euler(90f,0f,tilt);
