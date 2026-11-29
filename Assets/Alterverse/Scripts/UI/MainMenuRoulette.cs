@@ -103,6 +103,27 @@ namespace Alterverse.UI
         private int simCountBait, simAmountBait;
         private float nextSimBetAt;
 
+        // One-time 16+ age verification gate
+        private const string RouletteAgeVerifiedPrefKey = "DF_RouletteAgeVerified16_v1";
+        private const int RouletteMinimumAge = 16;
+        private int rouletteAgeInput = 16;
+        private string rouletteAgeInputText = "16";
+        private string rouletteAgeError = "";
+
+        private static bool IsRouletteAgeVerified()
+        {
+            return AccountProfilePrefs.GetInt(RouletteAgeVerifiedPrefKey, 0) >= RouletteMinimumAge ||
+                   PlayerPrefs.GetInt(RouletteAgeVerifiedPrefKey, 0) >= RouletteMinimumAge;
+        }
+
+        private static void SaveRouletteAgeVerified(int age)
+        {
+            PlayerPrefs.SetInt(RouletteAgeVerifiedPrefKey, age);
+            PlayerPrefs.Save();
+            AccountProfilePrefs.SetInt(RouletteAgeVerifiedPrefKey, age);
+            AccountProfilePrefs.Save();
+        }
+
         private GUIStyle rouletteBigTimerStyle;
         private GUIStyle rouletteTileLabelStyle;
         private GUIStyle rouletteCardHeaderStyle;
@@ -345,6 +366,12 @@ namespace Alterverse.UI
         private void DrawRouletteShop()
         {
             EnsureRouletteStyles();
+            if (!IsRouletteAgeVerified())
+            {
+                DrawRouletteAgeGate();
+                return;
+            }
+
             float now = Time.unscaledTime;
             UpdateRouletteSimulation(now);
 
@@ -693,5 +720,134 @@ namespace Alterverse.UI
             RouletteSlotKind.BaitBlack7x => RouletteBlackColor,
             _ => RouletteBlackColor
         };
+
+        private void SetRouletteAgeInput(int value)
+        {
+            rouletteAgeInput = Mathf.Clamp(value, 1, 99);
+            rouletteAgeInputText = rouletteAgeInput.ToString();
+            rouletteAgeError = "";
+        }
+
+        private void DrawRouletteAgeGate()
+        {
+            Rect outer = new Rect(Left, 266f, ContentWidth, 424f);
+            theme.Panel(outer);
+
+            float cardW = 680f;
+            float cardH = 356f;
+            Rect card = new Rect(outer.x + (outer.width - cardW) * 0.5f, outer.y + (outer.height - cardH) * 0.5f, cardW, cardH);
+            FrontEndTheme.RoundedFill(card, new Color(0.08f, 0.11f, 0.17f, 0.96f));
+            FrontEndTheme.RoundedOutline(card, RouletteGoldColor);
+
+            Rect badge = new Rect(card.x + (card.width - 140f) * 0.5f, card.y + 18f, 140f, 34f);
+            FrontEndTheme.RoundedFill(badge, RouletteRedColor);
+            FrontEndTheme.RoundedOutline(badge, Color.white);
+            theme.FitLabel(badge, "AB 16 JAHREN", rouletteCardHeaderStyle);
+
+            theme.FitLabel(
+                new Rect(card.x + 24f, card.y + 62f, card.width - 48f, 30f),
+                "EINMALIGE ALTERSPRÜFUNG FÜR ROULETTE",
+                rouletteCardHeaderStyle);
+
+            theme.FitLabel(
+                new Rect(card.x + 36f, card.y + 94f, card.width - 72f, 22f),
+                "Bitte gib einmalig dein Alter ein. Zum Freischalten musst du mindestens 16 Jahre alt sein.",
+                theme.CenterSubtle);
+
+            float rowY = card.y + 132f;
+            float rowW = 476f;
+            float rowX = card.x + (card.width - rowW) * 0.5f;
+
+            if (theme.ActionButton(new Rect(rowX, rowY, 68f, 52f), "-5", false))
+            {
+                SetRouletteAgeInput(rouletteAgeInput - 5);
+                UiSoundRouter.Click();
+            }
+
+            if (theme.ActionButton(new Rect(rowX + 76f, rowY, 68f, 52f), "-1", false))
+            {
+                SetRouletteAgeInput(rouletteAgeInput - 1);
+                UiSoundRouter.Click();
+            }
+
+            Rect fieldRect = new Rect(rowX + 152f, rowY, 172f, 52f);
+            FrontEndTheme.RoundedFill(fieldRect, new Color(0.04f, 0.06f, 0.10f, 1f));
+            FrontEndTheme.RoundedOutline(fieldRect, rouletteAgeInput >= RouletteMinimumAge ? RouletteGreenColor : RouletteRedColor);
+
+            string edited = GUI.TextField(
+                new Rect(fieldRect.x + 12f, fieldRect.y + 6f, fieldRect.width - 24f, fieldRect.height - 12f),
+                rouletteAgeInputText ?? rouletteAgeInput.ToString(),
+                2,
+                rouletteBigTimerStyle);
+
+            if (edited != rouletteAgeInputText)
+            {
+                string digitsOnly = "";
+                for (int i = 0; i < edited.Length; i++)
+                {
+                    if (char.IsDigit(edited[i]))
+                    {
+                        digitsOnly += edited[i];
+                    }
+                }
+
+                rouletteAgeInputText = digitsOnly;
+                if (int.TryParse(digitsOnly, out int parsedAge))
+                {
+                    rouletteAgeInput = Mathf.Clamp(parsedAge, 1, 99);
+                    rouletteAgeError = "";
+                }
+            }
+
+            if (theme.ActionButton(new Rect(rowX + 332f, rowY, 68f, 52f), "+1", false))
+            {
+                SetRouletteAgeInput(rouletteAgeInput + 1);
+                UiSoundRouter.Click();
+            }
+
+            if (theme.ActionButton(new Rect(rowX + 408f, rowY, 68f, 52f), "+5", false))
+            {
+                SetRouletteAgeInput(rouletteAgeInput + 5);
+                UiSoundRouter.Click();
+            }
+
+            theme.FitLabel(
+                new Rect(card.x + 24f, rowY + 58f, card.width - 48f, 20f),
+                $"EINGEGEBENES ALTER: {rouletteAgeInput} JAHRE  (MINDESTALTER: 16 JAHRE)",
+                theme.CenterSubtle);
+
+            if (!string.IsNullOrEmpty(rouletteAgeError))
+            {
+                Rect errRect = new Rect(card.x + 48f, rowY + 82f, card.width - 96f, 26f);
+                FrontEndTheme.RoundedFill(errRect, new Color(0.65f, 0.14f, 0.14f, 0.85f));
+                theme.FitLabel(errRect, rouletteAgeError, rouletteHistoryBadgeStyle);
+            }
+
+            float btnY = card.yMax - 68f;
+            Rect confirmRect = new Rect(card.x + 48f, btnY, 392f, 48f);
+            if (theme.ActionButton(confirmRect, "ALTER BESTÄTIGEN & FREISCHALTEN", true))
+            {
+                if (rouletteAgeInput >= RouletteMinimumAge)
+                {
+                    SaveRouletteAgeVerified(rouletteAgeInput);
+                    rouletteAgeError = "";
+                    rouletteStatusBanner = "ALTER BESTÄTIGT (16+) — ROULETTE FREIGESCHALTET!";
+                    UiSoundRouter.PurchaseSuccess();
+                }
+                else
+                {
+                    rouletteAgeError = "Zugriff verweigert: Du musst mindestens 16 Jahre alt sein.";
+                    UiSoundRouter.Back();
+                }
+            }
+
+            Rect backRect = new Rect(confirmRect.xMax + 16f, btnY, 176f, 48f);
+            if (theme.ActionButton(backRect, "ZURÜCK", false))
+            {
+                rouletteShop = false;
+                skinShop = true;
+                UiSoundRouter.Back();
+            }
+        }
     }
 }
