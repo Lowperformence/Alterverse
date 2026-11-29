@@ -1069,7 +1069,8 @@ namespace Alterverse.UI
             string action=!WeaponSkinInventory.Released(hero)?"COMING SOON":!heroAvailable?"UNLOCK HERO FIRST":equipped?$"USE {originalName}":owned?"EQUIP":
                 PlayerWallet.CanAfford(item.Price)?"BUY & EQUIP":$"NEED {item.Price} SHARDS";
             bool enabled=WeaponSkinInventory.Released(hero)&&heroAvailable&&(equipped||owned||PlayerWallet.CanAfford(item.Price)||!PaidShardCommerce.Spending&&PlayerWallet.Balance<item.Price);
-            if(ShardPurchaseAction(new Rect(x,588,rw,54),action,equipped||owned?0:item.Price,true,enabled:enabled))
+            float primaryBtnW=owned?(rw-12f)*.54f:rw;
+            if(ShardPurchaseAction(new Rect(x,588,primaryBtnW,54),action,equipped||owned?0:item.Price,true,enabled:enabled))
             {
                 if(equipped)
                 {
@@ -1090,6 +1091,19 @@ namespace Alterverse.UI
                 }
                 showcase.InvalidateLoadout();
                 showcase.Present(hero,true,false,true,null,weaponSkinVariant);
+            }
+            if(owned)
+            {
+                int refund=WeaponSkinInventory.RefundValue(hero,weaponSkinVariant);
+                if(theme.Action(new Rect(x+primaryBtnW+12f,588,rw-primaryBtnW-12f,54),$"SELL +{refund:N0} (70%)",false,accent:FrontEndTheme.Warning))
+                {
+                    if(WeaponSkinInventory.Sell(hero,weaponSkinVariant,out int granted))
+                    {
+                        shopMessage=$"{item.Name} sold for +{granted:N0} Shards (70%).";
+                        showcase.InvalidateLoadout();
+                        showcase.Present(hero,true,false,true,null,weaponSkinVariant);
+                    }
+                }
             }
 
             theme.Label(new Rect(x,650,rw,42),shopMessage.Length>0?shopMessage:

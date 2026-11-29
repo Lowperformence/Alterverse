@@ -217,6 +217,54 @@ namespace Alterverse.Shop
                 new ProfileTransaction.Write(LegacyVariantEquippedKey(hero),0));
             return true;
         }
+
+        public static int RefundValue(HeroId hero,int variant)
+        {
+            if(!WeaponSkinCatalog.Contains(hero,variant))return 0;
+            WeaponSkinItem item=WeaponSkinCatalog.For(hero,variant);
+            return Mathf.RoundToInt(item.Price*0.70f);
+        }
+
+        public static bool Sell(HeroId hero,int variant,out int refund)
+        {
+            refund=0;
+            ProfileTransaction.Recover();
+            if(!WeaponSkinCatalog.Contains(hero,variant)||!Owned(hero,variant))return false;
+            refund=RefundValue(hero,variant);
+            bool wasEquipped=EquippedVariant(hero)==variant;
+
+            var writes=new System.Collections.Generic.List<ProfileTransaction.Write>
+            {
+                new("DF_Shards",PlayerWallet.EarnedBalance+refund),
+                new(VariantOwnedKey(hero,variant),0)
+            };
+            if(variant==0)
+            {
+                writes.Add(new ProfileTransaction.Write(OwnedKey(hero),0));
+                writes.Add(new ProfileTransaction.Write(VariantOwnedKey(hero,2),0));
+                if(hero==HeroId.Veyr)
+                {
+                    writes.Add(new ProfileTransaction.Write(LegacyVariantOwnedKey(hero,1),0));
+                    writes.Add(new ProfileTransaction.Write(LegacyVariantOwnedKey(hero,2),0));
+                    writes.Add(new ProfileTransaction.Write(LegacyVariantOwnedKey(hero,3),0));
+                }
+            }
+            else if(variant==1)
+            {
+                writes.Add(new ProfileTransaction.Write(VariantOwnedKey(hero,3),0));
+            }
+
+            if(wasEquipped)
+            {
+                writes.Add(new ProfileTransaction.Write(EquippedKey(hero),0));
+                writes.Add(new ProfileTransaction.Write(SelectedVariantKey(hero),-1));
+                writes.Add(new ProfileTransaction.Write(LegacyVariantEquippedKey(hero),0));
+            }
+
+            ProfileTransaction.Commit(writes.ToArray());
+            Alterverse.Audio.UiSoundRouter.PurchaseSuccess();
+            return true;
+        }
     }
 }
 

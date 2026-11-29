@@ -29,6 +29,7 @@ namespace Alterverse.Match
             UniversalHeroCosmetic.PlagueWings=>10,
             UniversalHeroCosmetic.BetaSupporterWings=>20,
             UniversalHeroCosmetic.DeluxeWings=>50,
+            UniversalHeroCosmetic.DemonWings=>100,
             UniversalHeroCosmetic.AngelWings=>27.5f,
             UniversalHeroCosmetic.RgbRiftWings=>37.5f,
             _=>0
@@ -56,6 +57,7 @@ namespace Alterverse.Match
             UniversalHeroCosmetic.PlagueWings=>"PLAGUE WINGS",
             UniversalHeroCosmetic.BetaSupporterWings=>"BETA SUPPORTER",
             UniversalHeroCosmetic.DeluxeWings=>"DELUXE WINGS",
+            UniversalHeroCosmetic.DemonWings=>DemonWings.Name,
             UniversalHeroCosmetic.AngelWings=>AngelWings.Name,
             UniversalHeroCosmetic.RgbRiftWings=>RgbRiftWings.Name,
             _=>"NO WING BONUS"

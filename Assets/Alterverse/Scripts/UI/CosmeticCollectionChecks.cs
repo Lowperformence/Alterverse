@@ -123,12 +123,13 @@ namespace Alterverse.UI
 
         private static void CheckPremiumWings()
         {
-            var ids=new[]{UniversalHeroCosmetic.AngelWings,UniversalHeroCosmetic.RgbRiftWings};
-            int[] prices={11000,15000};float[] percents={27.5f,37.5f};
+            var ids=new[]{UniversalHeroCosmetic.AngelWings,UniversalHeroCosmetic.RgbRiftWings,UniversalHeroCosmetic.DemonWings};
+            int[] prices={11000,15000,40000};float[] percents={27.5f,37.5f,100f};
             for(int i=0;i<ids.Length;i++)
             {
                 var id=ids[i];int price=prices[i];float percent=percents[i];
                 Assert(CosmeticCatalog.Find(id).Price==price,"Premium wing price is exact.");
+                Assert(CosmeticCatalog.RefundValue(id)==Mathf.RoundToInt(price*0.70f),"70% refund value is exact.");
                 Assert(WingMatchRewardBonus.Percent(id)==percent&&percent==price/400f,"Premium wings preserve 400 shards per percentage point.");
                 CosmeticProfile.TestData=new Dictionary<string,int>{{"DF_Shards",price-1}};
                 Assert(CosmeticCatalog.Purchase(id)==AvatarPurchaseResult.InsufficientShards&&CosmeticProfile.Balance==price-1&&!CosmeticCatalog.IsOwned(id),"One shard short cannot buy or charge.");

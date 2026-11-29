@@ -37,6 +37,7 @@ namespace Alterverse.Shop
             new(UniversalHeroCosmetic.AngelWings,AngelWings.Name,AngelWings.Price,AngelWings.OwnedKey,CosmeticCategory.Wings,"Golden feathered wings with warm radiant quills and an aureole.",new Color(1f,.78f,.30f)),
             new(UniversalHeroCosmetic.RgbRiftWings,RgbRiftWings.Name,RgbRiftWings.Price,RgbRiftWings.OwnedKey,CosmeticCategory.Wings,"Articulated anthracite metal wings with flowing RGB light strips.",new Color(.16f,.78f,1f)),
             new(UniversalHeroCosmetic.DeluxeWings,DeluxeWings.Name,DeluxeWings.Price,DeluxeWings.OwnedKey,CosmeticCategory.Wings,"Faceted silver crystal wings with icy cyan fractures.",new Color(.72f,.92f,1f)),
+            new(UniversalHeroCosmetic.DemonWings,DemonWings.Name,DemonWings.Price,DemonWings.OwnedKey,CosmeticCategory.Wings,"Infernal devil bat wings forged from charred obsidian bone, blood-crimson webbing and hellfire claws.",new Color(.96f,.18f,.12f)),
             new(UniversalHeroCosmetic.BetaCap,HeadwearSelection.BetaCapName,0,HeadwearSelection.BetaCapOwnedKey,CosmeticCategory.Skins,
                 "Exclusive BETA cap. Separate headwear slot for every hero; can be worn with wings.",new Color(.45f,.83f,1f),
                 headwear:true,purchasable:false,unlockLabel:"PREMIUM BATTLE PASS / LEVEL 50",headwearResource:"BetaCap"),
@@ -97,6 +98,7 @@ namespace Alterverse.Shop
             UniversalHeroCosmetic.PlagueWings=>"plague_wings",
             UniversalHeroCosmetic.BetaSupporterWings=>"beta_supporter_wings",
             UniversalHeroCosmetic.DeluxeWings=>"deluxe_wings",
+            UniversalHeroCosmetic.DemonWings=>"demon_wings",
             UniversalHeroCosmetic.AngelWings=>"angel_wings",
             UniversalHeroCosmetic.RgbRiftWings=>"rgb_rift_wings",
             _=>""
@@ -118,6 +120,60 @@ namespace Alterverse.Shop
                 new ProfileTransaction.Write(definition.OwnedKey,1));
             if(!CosmeticProfile.IsTest)Alterverse.Audio.DimensionAudio.Play(Alterverse.Audio.DimensionSound.Purchase,.65f);
             return AvatarPurchaseResult.Purchased;
+        }
+
+        public static int RefundValue(UniversalHeroCosmetic id)
+        {
+            var definition=Find(id);
+            if(definition==null||!definition.Purchasable||definition.Price<=0)return 0;
+            return Mathf.RoundToInt(definition.Price*0.70f);
+        }
+
+        public static bool CanSell(UniversalHeroCosmetic id)
+        {
+            var definition=Find(id);
+            if(definition==null||id==UniversalHeroCosmetic.Original||!definition.Purchasable||definition.Price<=0)return false;
+            if(!IsOwned(id))return false;
+            // Server-locked paid entitlement (without local key) cannot be locally revoked
+            if(id==UniversalHeroCosmetic.Voidfall&&CosmeticProfile.PaidVoidfall&&CosmeticProfile.GetInt(definition.OwnedKey,0)!=1)return false;
+            return true;
+        }
+
+        public static bool Sell(UniversalHeroCosmetic id,out int refund)
+        {
+            refund=0;
+            CosmeticProfile.Recover();
+            var definition=Find(id);
+            if(definition==null||!CanSell(id))return false;
+            refund=RefundValue(id);
+
+            var writes=new System.Collections.Generic.List<ProfileTransaction.Write>
+            {
+                new("DF_Shards",(CosmeticProfile.IsTest?CosmeticProfile.Balance:PlayerWallet.EarnedBalance)+refund),
+                new(definition.OwnedKey,0)
+            };
+
+            if(id==UniversalHeroCosmetic.Voidfall)
+                writes.Add(new ProfileTransaction.Write(UniversalSkin.EquippedKey,0));
+
+            for(int i=0;i<Alterverse.Characters.HeroIdentity.HeroCount;i++)
+            {
+                var hero=(Alterverse.Characters.HeroId)i;
+                if(definition.Headwear)
+                {
+                    if(HeadwearSelection.EquippedFor(hero)==id)
+                        writes.Add(new ProfileTransaction.Write(HeadwearSelection.HeroKey(hero),(int)UniversalHeroCosmetic.Original));
+                }
+                else
+                {
+                    if((UniversalHeroCosmetic)CosmeticProfile.GetInt(UniversalCosmeticSelection.HeroKey(hero),0)==id)
+                        writes.Add(new ProfileTransaction.Write(UniversalCosmeticSelection.HeroKey(hero),(int)UniversalHeroCosmetic.Original));
+                }
+            }
+
+            CosmeticProfile.Commit(writes.ToArray());
+            if(!CosmeticProfile.IsTest)Alterverse.Audio.UiSoundRouter.PurchaseSuccess();
+            return true;
         }
     }
 }

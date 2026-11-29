@@ -8,12 +8,12 @@ namespace Alterverse.Visuals
     {
         readonly Transform[] wings=new Transform[2];
         const float WingSize=.70f;
-        Mesh mesh;Material core,edge,facet;Vector3 lastPosition;float motion,pulseUntil;bool preview,betaSupporter,plague,deluxe;
+        Mesh mesh;Material core,edge,facet;Vector3 lastPosition;float motion,pulseUntil;bool preview,betaSupporter,plague,deluxe,demon;
         Color energyColor;
 
         public void Build(Transform visual,bool isPreview)
         {
-            if(mesh!=null)return;preview=isPreview;betaSupporter=false;plague=false;deluxe=false;angel=false;rgbRift=false;
+            if(mesh!=null)return;preview=isPreview;betaSupporter=false;plague=false;deluxe=false;demon=false;angel=false;rgbRift=false;
             Shader coreShader=WingCoreShader(),edgeShader=WingEnergyShader();if(coreShader==null||edgeShader==null)return;
             core=CreateWingMaterial(coreShader,"DF_VoidObsidian",new Color(.055f,.028f,.105f));
             edge=CreateWingMaterial(edgeShader,"DF_VoidFractureEnergy",new Color(.56f,.16f,.94f));
@@ -47,7 +47,7 @@ namespace Alterverse.Visuals
 
         public void BuildBetaSupporter(Transform visual,bool isPreview,HeroId hero)
         {
-            if(mesh!=null)return;preview=isPreview;betaSupporter=true;plague=false;deluxe=false;angel=false;rgbRift=false;
+            if(mesh!=null)return;preview=isPreview;betaSupporter=true;plague=false;deluxe=false;demon=false;angel=false;rgbRift=false;
             Shader coreShader=WingCoreShader(),edgeShader=WingEnergyShader();if(coreShader==null||edgeShader==null)return;
             core=CreateWingMaterial(coreShader,"DF_BetaSupporterWingCore",new Color(.11f,.018f,.026f));
             edge=CreateWingMaterial(edgeShader,"DF_BetaSupporterWingEnergy",new Color(.92f,.06f,.08f));
@@ -91,7 +91,7 @@ namespace Alterverse.Visuals
 
         public void BuildPlague(Transform visual,bool isPreview,HeroId hero)
         {
-            if(mesh!=null)return;preview=isPreview;betaSupporter=false;plague=true;deluxe=false;angel=false;rgbRift=false;
+            if(mesh!=null)return;preview=isPreview;betaSupporter=false;plague=true;deluxe=false;demon=false;angel=false;rgbRift=false;
             Shader coreShader=WingCoreShader(),edgeShader=WingEnergyShader();if(coreShader==null||edgeShader==null)return;
 
             // Moss-green diseased plates with restrained toxic seams, tied to Green Planet.
@@ -144,7 +144,7 @@ namespace Alterverse.Visuals
 
         public void BuildDeluxe(Transform visual,bool isPreview,HeroId hero)
         {
-            if(mesh!=null)return;preview=isPreview;deluxe=true;betaSupporter=false;plague=false;angel=false;rgbRift=false;
+            if(mesh!=null)return;preview=isPreview;deluxe=true;demon=false;betaSupporter=false;plague=false;angel=false;rgbRift=false;
             Shader surface=WingCoreShader(),energy=RuntimeShaderLibrary.Unlit;if(surface==null||energy==null)return;
             core=CreateWingMaterial(surface,"DF_DeluxeSilver",new Color(.16f,.21f,.26f));
             facet=CreateWingMaterial(surface,"DF_DeluxePolishedCrystal",new Color(.82f,.90f,.98f));
@@ -194,6 +194,143 @@ namespace Alterverse.Visuals
                 renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
             }
             lastPosition=transform.position;
+        }
+
+        public void BuildDemon(Transform visual,bool isPreview,HeroId hero)
+        {
+            if(mesh!=null)return;preview=isPreview;demon=true;deluxe=false;betaSupporter=false;plague=false;angel=false;rgbRift=false;
+            Shader surface=WingCoreShader(),energy=WingEnergyShader();if(surface==null||energy==null)return;
+
+            // Submesh 0: Charred obsidian devil bone structure
+            core=CreateWingMaterial(surface,"DF_DemonObsidianBone",new Color(.09f,.022f,.025f));
+            // Submesh 1: Deep blood-crimson leathery bat membrane
+            facet=CreateWingMaterial(surface,"DF_DemonCrimsonMembrane",new Color(.52f,.045f,.055f));
+            // Submesh 2: Hellfire molten magma veins, claws and devil horn spikes
+            edge=CreateWingMaterial(energy,"DF_DemonHellfireClaws",new Color(1f,.28f,.05f));
+
+            if(core.HasProperty("_Metallic"))core.SetFloat("_Metallic",.62f);
+            if(core.HasProperty("_Smoothness"))core.SetFloat("_Smoothness",.58f);
+            if(facet.HasProperty("_Metallic"))facet.SetFloat("_Metallic",.14f);
+            if(facet.HasProperty("_Smoothness"))facet.SetFloat("_Smoothness",.32f);
+
+            energyColor=new Color(1f,.26f,.06f);
+            EnableWingEmission(core,new Color(.24f,.03f,.02f)*.12f);
+            EnableWingEmission(facet,new Color(.75f,.08f,.04f)*.18f);
+            EnableWingEmission(edge,energyColor*1.85f);
+
+            var vertices=new System.Collections.Generic.List<Vector3>();
+            var triangles=new[]{
+                new System.Collections.Generic.List<int>(), // 0: obsidian bone struts
+                new System.Collections.Generic.List<int>(), // 1: leathery crimson bat membranes
+                new System.Collections.Generic.List<int>()  // 2: glowing hellfire horn spikes & magma veins
+            };
+
+            // Anatomical Devil / Bat Wing joints (in local right-wing +X space):
+            Vector3 shoulder=new Vector3(.12f,.28f,.01f);
+            Vector3 elbow=new Vector3(.48f,.84f,-.05f);
+            Vector3 wrist=new Vector3(.92f,1.22f,-.10f);
+
+            // 4 sweeping bat-finger phalanges radiating from the apex wrist joint + lower heel spur
+            Vector3[] fingerTips=
+            {
+                new Vector3(1.78f,1.42f,-.18f), // Outer primary wingtip
+                new Vector3(1.62f,.68f,-.15f),  // Upper-mid phalanx
+                new Vector3(1.26f,-.12f,-.11f), // Lower-mid phalanx
+                new Vector3(.76f,-.58f,-.06f),  // Inner trailing phalanx
+                new Vector3(.32f,-.38f,-.02f)   // Basal devil heel spur
+            };
+
+            // 1. Thick charred obsidian arm bones (shoulder -> elbow -> wrist)
+            AddCrystal(vertices,triangles,shoulder,elbow,.085f,.065f,0);
+            AddCrystal(vertices,triangles,elbow,wrist,.078f,.060f,0);
+
+            // 2. Devil Thumb Claw & Apex Horn protruding upward from the wrist joint
+            AddDemonBone(vertices,triangles[0],wrist,wrist+new Vector3(-.12f,.42f,-.04f),.058f,.045f);
+            AddDemonBone(vertices,triangles[2],wrist+new Vector3(-.08f,.28f,-.03f),wrist+new Vector3(-.18f,.58f,-.06f),.038f,.032f);
+            AddDemonBone(vertices,triangles[2],elbow,elbow+new Vector3(-.10f,.28f,-.02f),.034f,.028f);
+
+            // 3. Long curved bat finger ribs + glowing hellfire claw tips
+            for(int f=0;f<fingerTips.Length;f++)
+            {
+                Vector3 origin=f<4?wrist:shoulder;
+                Vector3 knuckle=Vector3.Lerp(origin,fingerTips[f],.52f)+new Vector3(.04f,.06f,-.02f);
+                float ribW=Mathf.Lerp(.056f,.034f,f/4f);
+                AddDemonBone(vertices,triangles[0],origin,knuckle,ribW,ribW*.78f);
+                AddDemonBone(vertices,triangles[0],knuckle,fingerTips[f],ribW*.75f,ribW*.60f);
+
+                // Glowing magma veins running along each phalanx rib
+                AddDemonBone(vertices,triangles[2],Vector3.Lerp(origin,knuckle,.15f),Vector3.Lerp(knuckle,fingerTips[f],.85f),ribW*.36f,ribW*.42f);
+
+                // Razor hellfire claw at every finger tip
+                Vector3 clawDir=(fingerTips[f]-knuckle).normalized;
+                AddDemonBone(vertices,triangles[2],fingerTips[f]-clawDir*.05f,fingerTips[f]+clawDir*.18f+new Vector3(.02f,-.05f,-.02f),.028f,.024f);
+            }
+
+            // 4. Scalloped leathery bat webbing stretched between the finger ribs
+            for(int f=0;f<fingerTips.Length-1;f++)
+            {
+                Vector3 hub=f<3?wrist:Vector3.Lerp(wrist,shoulder,.45f);
+                Vector3 tipA=fingerTips[f];
+                Vector3 tipB=fingerTips[f+1];
+                // Deep inward scallop arch between tips for authentic bat/devil wing silhouette
+                Vector3 archMid=Vector3.Lerp(tipA,tipB,.5f);
+                Vector3 inward=(hub-archMid).normalized;
+                Vector3 scallopApex=archMid+inward*.24f+new Vector3(0,0,.015f);
+
+                AddDoubleSidedTri(vertices,triangles[1],hub,tipA,scallopApex);
+                AddDoubleSidedTri(vertices,triangles[1],hub,scallopApex,tipB);
+                // Glowing magma arterial seam along the scalloped trailing edge
+                AddDemonBone(vertices,triangles[2],tipA,scallopApex,.018f,.016f);
+                AddDemonBone(vertices,triangles[2],scallopApex,tipB,.018f,.016f);
+            }
+
+            // Inner propatagium & axillary membrane connecting shoulder -> elbow -> wrist -> inner spur
+            AddDoubleSidedTri(vertices,triangles[1],shoulder,elbow,wrist);
+            AddDoubleSidedTri(vertices,triangles[1],shoulder,wrist,fingerTips[3]);
+            AddDoubleSidedTri(vertices,triangles[1],shoulder,fingerTips[3],fingerTips[4]);
+
+            mesh=new Mesh{name="DF_DemonDevilBatWings"};
+            mesh.SetVertices(vertices);mesh.subMeshCount=3;
+            for(int i=0;i<3;i++)mesh.SetTriangles(triangles[i],i,false);
+            mesh.RecalculateNormals();mesh.RecalculateBounds();
+
+            GetHeroWingMount(hero,1.02f,out float scale,out float xSpread,out float height,out float zDepth);
+            for(int side=0;side<2;side++)
+            {
+                var wing=new GameObject(side==0?"DF_DemonWingLeft":"DF_DemonWingRight");
+                wing.transform.SetParent(visual,false);wings[side]=wing.transform;
+                wing.transform.localPosition=new Vector3(side==0?-xSpread:xSpread,height,zDepth);
+                wing.transform.localScale=new Vector3((side==0?-1:1)*scale,scale,scale);
+                wing.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=wing.AddComponent<MeshRenderer>();renderer.sharedMaterials=new[]{core,facet,edge};
+                renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+            }
+            lastPosition=transform.position;
+        }
+
+        private static void AddDemonBone(System.Collections.Generic.List<Vector3> vertices,
+            System.Collections.Generic.List<int> submeshTris,Vector3 root,Vector3 tip,float width,float depth)
+        {
+            Vector3 axis=(tip-root).normalized;
+            Vector3 across=new Vector3(-axis.y,axis.x,0).normalized*width;
+            Vector3 mid=Vector3.Lerp(root,tip,.38f);
+            Vector3[] pts={root,mid+across,tip,mid-across,mid+Vector3.forward*depth,mid-Vector3.forward*depth};
+            int[] faces={0,1,4,1,2,4,2,3,4,3,0,4,1,0,5,2,1,5,3,2,5,0,3,5};
+            for(int f=0;f<8;f++)
+            {
+                for(int c=0;c<3;c++){submeshTris.Add(vertices.Count);vertices.Add(pts[faces[f*3+c]]);}
+                for(int c=2;c>=0;c--){submeshTris.Add(vertices.Count);vertices.Add(pts[faces[f*3+c]]);}
+            }
+        }
+
+        private static void AddDoubleSidedTri(System.Collections.Generic.List<Vector3> vertices,
+            System.Collections.Generic.List<int> submeshTris,Vector3 a,Vector3 b,Vector3 c)
+        {
+            int n=vertices.Count;
+            vertices.Add(a);vertices.Add(b);vertices.Add(c);
+            submeshTris.Add(n);submeshTris.Add(n+1);submeshTris.Add(n+2);
+            vertices.Add(a);vertices.Add(c);vertices.Add(b);
+            submeshTris.Add(n+3);submeshTris.Add(n+4);submeshTris.Add(n+5);
         }
 
         private static void AddCrystal(System.Collections.Generic.List<Vector3> vertices,
@@ -366,6 +503,8 @@ namespace Alterverse.Visuals
                     wings[i].localRotation=Quaternion.Euler(4+motion*4,side*(10+motion*7+Mathf.Sin(time*1.05f)*4-pulse*3),side*(3+Mathf.Sin(time*.8f)*1.5f));
                 else if(rgbRift)
                     wings[i].localRotation=Quaternion.Euler(5+motion*5,side*(12+motion*8+Mathf.Sin(time*1.1f)*2-pulse*4),side*(4+Mathf.Sin(time*.8f)*1.5f));
+                else if(demon)
+                    wings[i].localRotation=Quaternion.Euler(6+motion*7+Mathf.Sin(time*1.3f)*1.6f,side*(15+motion*10+Mathf.Sin(time*1.45f)*3.8f-pulse*6),side*(6+Mathf.Sin(time*.95f)*2.2f));
                 else if(deluxe)
                     wings[i].localRotation=Quaternion.Euler(5+motion*5,side*(14+motion*8+Mathf.Sin(time*1.1f)*2-pulse*4),side*(4+Mathf.Sin(time*.8f)*1.5f));
                 else if(plague)
@@ -383,9 +522,9 @@ namespace Alterverse.Visuals
             }
             else if(edge!=null)
             {
-                float baseIntensity=deluxe?1.55f:angel?1.35f:plague?1.42f:betaSupporter?1.58f:1.45f;
-                float wave=plague?Mathf.Sin(time*1.45f)*.12f:betaSupporter?Mathf.Sin(time*1.8f)*.15f:Mathf.Sin(time*2.1f)*.14f;
-                float pulseBoost=plague?.45f:betaSupporter?.65f:.55f;
+                float baseIntensity=demon?1.75f:deluxe?1.55f:angel?1.35f:plague?1.42f:betaSupporter?1.58f:1.45f;
+                float wave=demon?Mathf.Sin(time*2.3f)*.22f:plague?Mathf.Sin(time*1.45f)*.12f:betaSupporter?Mathf.Sin(time*1.8f)*.15f:Mathf.Sin(time*2.1f)*.14f;
+                float pulseBoost=demon?.75f:plague?.45f:betaSupporter?.65f:.55f;
                 Color dynamicEmission=energyColor*(baseIntensity+wave+pulse*pulseBoost);
                 edge.SetColor("_EmissionColor",dynamicEmission);
                 if(angel&&edge.HasProperty("_BaseColor"))edge.SetColor("_BaseColor",dynamicEmission);

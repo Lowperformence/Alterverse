@@ -13,7 +13,7 @@ namespace Alterverse.UI
         [MenuItem("DIMENSIONS FRONT/Checks/Result presentation (no save writes)")]
         public static void Run()
         {
-            foreach(var cosmetic in new[]{UniversalHeroCosmetic.Original,UniversalHeroCosmetic.Voidfall,UniversalHeroCosmetic.PlagueWings,UniversalHeroCosmetic.BetaSupporterWings,UniversalHeroCosmetic.DeluxeWings,UniversalHeroCosmetic.AngelWings,UniversalHeroCosmetic.RgbRiftWings})
+            foreach(var cosmetic in new[]{UniversalHeroCosmetic.Original,UniversalHeroCosmetic.Voidfall,UniversalHeroCosmetic.PlagueWings,UniversalHeroCosmetic.BetaSupporterWings,UniversalHeroCosmetic.DeluxeWings,UniversalHeroCosmetic.DemonWings,UniversalHeroCosmetic.AngelWings,UniversalHeroCosmetic.RgbRiftWings})
             {
                 var data=Fixture(0);data.BonusPercent=WingMatchRewardBonus.Percent(cosmetic);data.BonusName=WingMatchRewardBonus.DisplayName(cosmetic);
                 data.Xp=123;data.Shards=321;data.BaseXp=100;data.XpBonus=23;data.PassXpGained=100;

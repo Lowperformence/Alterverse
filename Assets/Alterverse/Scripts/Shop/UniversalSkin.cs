@@ -24,7 +24,8 @@ namespace Alterverse.Shop
         GoldenCrown=16,
         VikingHelm=17,
         ChefHat=18,
-        PirateHat=19
+        PirateHat=19,
+        DemonWings=20
     }
 
     /// <summary>Account ownership, one exclusive cosmetic slot per hero. Legacy keys are retained.</summary>
@@ -134,6 +135,21 @@ namespace Alterverse.Shop
         public static bool Equip(bool enabled)
         {
             if(enabled)return UniversalCosmeticSelection.Equip(UniversalHeroCosmetic.DeluxeWings);
+            return !Equipped||UniversalCosmeticSelection.Equip(UniversalHeroCosmetic.Original);
+        }
+    }
+
+    public static class DemonWings
+    {
+        public const string Name="DEMON WINGS";
+        public const string OwnedKey="DF_SkinOwned_DemonWings";
+        public const int Price=DeluxeWings.Price*2;
+        public static bool Owned=>CosmeticCatalog.IsOwned(UniversalHeroCosmetic.DemonWings);
+        public static bool Equipped=>Owned&&UniversalCosmeticSelection.Equipped==UniversalHeroCosmetic.DemonWings;
+        public static AvatarPurchaseResult Purchase()=>CosmeticCatalog.Purchase(UniversalHeroCosmetic.DemonWings);
+        public static bool Equip(bool enabled)
+        {
+            if(enabled)return UniversalCosmeticSelection.Equip(UniversalHeroCosmetic.DemonWings);
             return !Equipped||UniversalCosmeticSelection.Equip(UniversalHeroCosmetic.Original);
         }
     }

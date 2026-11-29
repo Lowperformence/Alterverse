@@ -201,8 +201,18 @@ namespace Alterverse.UI
             string action=ownedOnly?(active?"EQUIPPED":"EQUIP FOR HERO"):owned?"OWNED":balance>=definition.Price?"BUY":"NOT ENOUGH SHARDS";
             bool shortOnShards=balance<definition.Price;
             bool enabled=!previewOnly&&(ownedOnly?!active:!owned&&(PlayerWallet.CanAfford(definition.Price)||shortOnShards&&openShards!=null&&!PaidShardCommerce.Spending));
-            float actionWidth=ownedOnly&&active&&definition.Id!=UniversalHeroCosmetic.Original?(rect.width-44)*.55f:rect.width-32;
-            if(theme.Action(new Rect(rect.x+16,rect.yMax-75,actionWidth,48),action,true,enabled:enabled))
+            bool canUnequip=!previewOnly&&ownedOnly&&active&&definition.Id!=UniversalHeroCosmetic.Original;
+            bool canSell=!previewOnly&&owned&&CosmeticCatalog.CanSell(definition.Id);
+            int refundAmount=canSell?CosmeticCatalog.RefundValue(definition.Id):0;
+
+            float totalW=rect.width-32f;
+            float gap=8f;
+            int btnCount=1+(canUnequip?1:0)+(canSell?1:0);
+            float primaryW=btnCount==1?totalW:btnCount==2?(totalW-gap)*.50f:(totalW-gap*2f)*.38f;
+            float secondW=btnCount==2?totalW-gap-primaryW:(totalW-gap*2f-primaryW)*.44f;
+            float thirdW=totalW-gap*2f-primaryW-secondW;
+
+            if(theme.Action(new Rect(rect.x+16,rect.yMax-75,primaryW,48),action,true,enabled:enabled))
             {
                 if(ownedOnly)
                 {if(UniversalCosmeticSelection.EquipFor(hero,definition.Id)){state.Message="EQUIPPED  /  "+heroLabel;dirty=true;}}
@@ -214,11 +224,30 @@ namespace Alterverse.UI
                     dirty=true;
                 }
             }
-            if(!previewOnly&&ownedOnly&&active&&definition.Id!=UniversalHeroCosmetic.Original&&theme.Action(new Rect(rect.x+28+actionWidth,rect.yMax-75,rect.width-actionWidth-44,48),"UNEQUIP"))
+            float nextX=rect.x+16+primaryW+gap;
+            if(canUnequip)
             {
-                if(definition.Headwear)HeadwearSelection.EquipFor(hero,UniversalHeroCosmetic.Original);
-                else UniversalCosmeticSelection.EquipFor(hero,UniversalHeroCosmetic.Original);
-                state.Message=definition.Headwear?"HEADWEAR UNEQUIPPED":"ORIGINAL EQUIPPED";dirty=true;
+                float unequipW=canSell?secondW:(totalW-gap-primaryW);
+                if(theme.Action(new Rect(nextX,rect.yMax-75,unequipW,48),"UNEQUIP"))
+                {
+                    if(definition.Headwear)HeadwearSelection.EquipFor(hero,UniversalHeroCosmetic.Original);
+                    else UniversalCosmeticSelection.EquipFor(hero,UniversalHeroCosmetic.Original);
+                    state.Message=definition.Headwear?"HEADWEAR UNEQUIPPED":"ORIGINAL EQUIPPED";dirty=true;
+                }
+                nextX+=unequipW+gap;
+            }
+            if(canSell)
+            {
+                float sellW=canUnequip?thirdW:(totalW-gap-primaryW);
+                if(theme.Action(new Rect(nextX,rect.yMax-75,sellW,48),$"SELL +{refundAmount:N0} (70%)",false,accent:FrontEndTheme.Warning))
+                {
+                    if(CosmeticCatalog.Sell(definition.Id,out int granted))
+                    {
+                        state.Message=$"SOLD FOR +{granted:N0} SHARDS (70%)";
+                        dirty=true;
+                        showcase?.InvalidateLoadout();
+                    }
+                }
             }
             theme.FitLabel(new Rect(rect.x+16,rect.yMax-24,rect.width-32,20),(state.Message=="Saving purchase…"?PaidShardCommerce.Instance?.Status??state.Message:state.Message),theme.Small,true);
         }
