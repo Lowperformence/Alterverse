@@ -406,7 +406,9 @@ namespace Alterverse.Multiplayer
             if (string.IsNullOrWhiteSpace(value)) return true;
             if (value.StartsWith("online-bot-", StringComparison.OrdinalIgnoreCase) ||
                 value.StartsWith("round-bot-", StringComparison.OrdinalIgnoreCase) ||
-                value.StartsWith("bot-t", StringComparison.OrdinalIgnoreCase))
+                value.StartsWith("bot-t", StringComparison.OrdinalIgnoreCase) ||
+                value.StartsWith("ally-", StringComparison.OrdinalIgnoreCase) ||
+                value.StartsWith("enemy-", StringComparison.OrdinalIgnoreCase))
                 return true;
             return SafeIdentityCatalog.IsPlayerName(value);
         }

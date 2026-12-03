@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -92,6 +92,16 @@ namespace Alterverse.Profile
                     ["Play Dimensions Front with me!"] = "Spiele Dimensions Front mit mir!",
                     ["Party code: "] = "Gruppencode: ",
                     ["Open Play Online, then join the party with this code."] = "Öffne Online spielen und tritt mit diesem Code der Gruppe bei.",
+                    ["Open Host Lobby, then join the party with this code."] = "Öffne Lobby hosten und tritt mit diesem Code der Gruppe bei.",
+                    ["PLAY GAME"] = "SPIEL STARTEN",
+                    ["HOST LOBBY"] = "LOBBY HOSTEN",
+                    ["CREATE HOST LOBBY"] = "HOST-LOBBY ERSTELLEN",
+                    ["HOST FRIEND LOBBY"] = "FREUNDES-LOBBY HOSTEN",
+                    ["JOIN FRIEND LOBBY"] = "FREUNDES-LOBBY BEITRETEN",
+                    ["JOIN LOBBY"] = "LOBBY BEITRETEN",
+                    ["FIND MATCH"] = "MATCH SUCHEN",
+                    ["ALL 4v4 MATCHES"] = "ALLE 4v4 MATCHES",
+                    ["Collect snowmen for bonus shards."] = "Sammle Schneemänner für Bonus-Shards.",
                     ["Choose an app to share the invitation."] = "Wähle eine App zum Teilen der Einladung.",
                     ["Invitation copied. Paste it into WhatsApp or another app."] = "Einladung kopiert. Füge sie in WhatsApp oder einer anderen App ein.",
 

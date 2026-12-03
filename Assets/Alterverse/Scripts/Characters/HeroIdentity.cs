@@ -10,7 +10,7 @@ public const int HeroCount=CatalogHeroCount;
 public const float HeroCollisionRadius=.40f;
 public const float HeroCollisionHeight=2f;
 private Vector3 controllerBaseCenter,capsuleBaseCenter;private bool capturedControllerCenter,capturedCapsuleCenter;
-[SerializeField]private HeroId hero;[SerializeField]private HeroRole role;public HeroId Hero=>hero;public HeroRole Role=>role;public string DisplayName=>NameFor(hero);
+[SerializeField]private HeroId hero;[SerializeField]private HeroRole role;public HeroId Hero=>hero;public HeroRole Role=>role;public string DisplayName=>NameFor(hero);public string AssignedPlayerName{get;set;}
 public void Configure(HeroId id)
 {
 gameObject.layer=Alterverse.Combat.GameplayCollision.Units;hero=id;role=RoleFor(id);

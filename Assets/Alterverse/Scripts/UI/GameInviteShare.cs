@@ -18,7 +18,10 @@ namespace Alterverse.UI
             string text=GameLanguage.Text("Play Dimensions Front with me!")+"\n"+StoreUrl;
             string code=(partyCode??"").Trim().ToUpperInvariant();
             if(Regex.IsMatch(code,"^[A-Z0-9_-]{4,16}$"))
-                text+="\n\n"+GameLanguage.Text("Party code: ")+code+"\n"+GameLanguage.Text("Open Play Online, then join the party with this code.");
+                text+="\n\n"+GameLanguage.Text("Party code: ")+code+"\n"+GameLanguage.Text(
+                    OnlineServerMode.DedicatedServerEnabled
+                        ? "Open Play Online, then join the party with this code."
+                        : "Open Host Lobby, then join the party with this code.");
             return text;
         }
         public static async Task<bool> ShareAsync()

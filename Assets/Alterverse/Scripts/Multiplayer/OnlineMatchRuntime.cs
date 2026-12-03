@@ -83,10 +83,10 @@ namespace Alterverse.Multiplayer
                 Alterverse.UI.OnlineMatchLoadingScreen.Cancel();
                 yield break;
             }
-            if (manager == null || !manager.IsConnectedClient)
+            if (manager == null || (!manager.IsConnectedClient && !manager.IsHost))
             {
                 Alterverse.UI.OnlineMatchLoadingScreen.Cancel();
-                _ = Alterverse.Match.MatchExit.ReturnToMenuAsync("Game server disconnected while loading. Please try again.");
+                _ = Alterverse.Match.MatchExit.ReturnToMenuAsync("Match connection was lost while loading. Please try again.");
                 yield break;
             }
             if (restarting) yield return bootstrap.RestartPrototype();

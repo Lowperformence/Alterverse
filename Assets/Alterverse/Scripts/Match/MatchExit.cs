@@ -45,10 +45,10 @@ namespace Alterverse.Match
                 // are cancelled before the Unity party is left.
                 if (keepOnlineParty)
                 {
-                    if (edgegap != null) await edgegap.CompleteMatchAsync();
+                    if (OnlineServerMode.DedicatedServerEnabled && edgegap != null) await edgegap.CompleteMatchAsync();
                     if (online != null && online.InParty) await online.ResetLocalReadyAsync();
                 }
-                else if (edgegap != null)
+                else if (OnlineServerMode.DedicatedServerEnabled && edgegap != null)
                     await edgegap.LeavePartyAsync();
                 else if (online != null && online.InParty)
                     await online.LeavePartyAsync();
@@ -58,8 +58,14 @@ namespace Alterverse.Match
             catch (System.Exception error) { Debug.LogWarning("DF: session exit: " + error.Message); }
             finally
             {
+                bool hadDedicatedHost = !string.IsNullOrEmpty(CoopNetworkBootstrap.DirectServerHost);
                 CoopNetworkBootstrap.CancelDedicatedConnection();
-                CoopNetworkBootstrap.ShutdownLocalNetwork();
+                var manager = Unity.Netcode.NetworkManager.Singleton;
+                bool keepRelayPartyLink = keepOnlineParty && !hadDedicatedHost &&
+                    OnlinePartyService.Instance != null && OnlinePartyService.Instance.InParty &&
+                    manager != null && manager.IsListening && (manager.IsHost || manager.IsConnectedClient);
+                if (!keepRelayPartyLink)
+                    CoopNetworkBootstrap.ShutdownLocalNetwork();
                 CoopAuthority.EndMatch();
                 MatchClock.Set(PauseReason.Result, false); MatchClock.Set(PauseReason.Settings, false);
                 MatchClock.Set(PauseReason.Transition, false);

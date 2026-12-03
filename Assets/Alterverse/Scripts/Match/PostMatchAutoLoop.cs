@@ -56,6 +56,7 @@ namespace Alterverse.Match
                 if (MatchExit.Leaving || MainMenuController.IsVisible || CoopAuthority.Active) yield break;
                 var bootstrap = FindAnyObjectByType<PrototypeBootstrap>();
                 if (bootstrap == null) { MainMenuController.ShowHome(); yield break; }
+                OfflineLobbyRoster.Begin(Alterverse.Characters.PlayerHeroSelection.Selected);
                 MatchClock.Set(PauseReason.Result, false); MatchClock.Set(PauseReason.Settings, false);
                 yield return bootstrap.RestartPrototype();
             }

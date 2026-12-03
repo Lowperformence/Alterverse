@@ -44,9 +44,12 @@ namespace Alterverse.UI
                 $"Every {ChristmasSnowmanRules.SpawnInterval / 60f:0} min", theme.Body);
             theme.FitLabel(new Rect(panel.x + 108, panel.y + 118, 150, 30),
                 $"+{ChristmasSnowmanRules.ShardsPerSnowman} SHARD", newsTitle);
-            theme.StatusBadge(new Rect(panel.x + 16, panel.y + 177, 242, 28), "ONLINE + OFFLINE", iceBlue);
+            theme.StatusBadge(new Rect(panel.x + 16, panel.y + 177, 242, 28),
+                Alterverse.Multiplayer.OnlineServerMode.DedicatedServerEnabled ? "ONLINE + OFFLINE" : "ALL 4v4 MATCHES", iceBlue);
             theme.FitLabel(new Rect(panel.x + 16, panel.y + 216, 242, 24),
-                "Players only. No bot pickups.", theme.Small, true);
+                Alterverse.Multiplayer.OnlineServerMode.DedicatedServerEnabled
+                    ? "Players only. No bot pickups."
+                    : "Collect snowmen for bonus shards.", theme.Small, true);
         }
 
         private static void BuildSnowmanNewsIcon()

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Alterverse.AI;
 using Alterverse.Match;
 using Alterverse.Multiplayer;
@@ -422,13 +422,10 @@ namespace Alterverse.UI
             {
                 var hc = controllers[i];
                 if (hc == null) continue;
-                bool isOnlineMatch = Alterverse.Multiplayer.CoopAuthority.ActivePlan is Alterverse.Multiplayer.OnlineMatchPlan;
-                if (isOnlineMatch)
-                {
-                    var slot = hc.GetComponent<Alterverse.Multiplayer.CoopHeroSlot>();
-                    if (slot != null && slot.IsLocalHuman) continue;
-                }
-                string pName = isOnlineMatch ? Alterverse.Match.MatchScoreboard.ResolveDisplayName(hc) : hc.name;
+                var slot = hc.GetComponent<Alterverse.Multiplayer.CoopHeroSlot>();
+                if (slot != null && slot.IsLocalHuman) continue;
+                if (slot == null && hc.GetComponent<Alterverse.Characters.HeroRespawn>() != null) continue;
+                string pName = Alterverse.Match.MatchScoreboard.ResolveDisplayName(hc);
                 if (string.IsNullOrWhiteSpace(pName)) continue;
                 
                 var hero = hc.Hero;

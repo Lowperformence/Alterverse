@@ -97,6 +97,7 @@ namespace Alterverse.Multiplayer
 
         private void Update()
         {
+            if (!OnlineServerMode.DedicatedServerEnabled) return;
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening)
                 Attach(manager.CustomMessagingManager);

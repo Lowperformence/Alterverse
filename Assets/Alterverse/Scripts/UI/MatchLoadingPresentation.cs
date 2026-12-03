@@ -332,6 +332,7 @@ namespace Alterverse.UI
                 for (int s = 0; s < 4; s++)
                 {
                     HeroId slotHero = ResolveSquadHero(activeHero, true, s);
+                    string slotName = ResolveSquadPlayerName(true, s, slotHero);
                     Rect slotRect = new Rect(squadPod.x + 14f + s * (miniW + 6f), slotAreaY, miniW, slotAreaH);
                     theme.Panel(slotRect);
                     DrawCornerBrackets(slotRect, s == 0 ? thermalOrange : iceBlue, 10f, 1f);
@@ -339,7 +340,7 @@ namespace Alterverse.UI
                     StylizedHeroCard.Draw(miniPortrait, slotHero, pixel, now + s * .35f);
                     FrontEndTheme.Fill(new Rect(slotRect.x + 4f, slotRect.y + 4f, slotRect.width - 8f, 2f), s == 0 ? thermalOrange : iceBlue);
                     theme.FitLabel(new Rect(slotRect.x + 6f, slotRect.y + slotAreaH - 23f, slotRect.width - 12f, 19f),
-                        s == 0 ? "YOU" : HeroIdentity.NameFor(slotHero), theme.Small, s != 0);
+                        slotName, theme.Small, s != 0);
                 }
 
                 // Central VS Reticle Node
@@ -352,6 +353,7 @@ namespace Alterverse.UI
                 for (int s = 0; s < 4; s++)
                 {
                     HeroId enemyHero = ResolveSquadHero(activeHero, false, s);
+                    string enemyName = ResolveSquadPlayerName(false, s, enemyHero);
                     Rect slotRect = new Rect(enemyStartX + s * (miniW + 6f), slotAreaY, miniW, slotAreaH);
                     theme.Panel(slotRect);
                     DrawCornerBrackets(slotRect, thermalOrange, 10f, 1f);
@@ -359,7 +361,7 @@ namespace Alterverse.UI
                     StylizedHeroCard.Draw(miniPortrait, enemyHero, pixel, now + 1.5f + s * .35f);
                     FrontEndTheme.Fill(new Rect(slotRect.x + 4f, slotRect.y + 4f, slotRect.width - 8f, 2f), thermalOrange);
                     theme.FitLabel(new Rect(slotRect.x + 6f, slotRect.y + slotAreaH - 23f, slotRect.width - 12f, 19f),
-                        HeroIdentity.NameFor(enemyHero), theme.Small, true);
+                        enemyName, theme.Small, true);
                 }
 
                 return canReturnToMenu && theme.Action(new Rect(squadPod.x + 14f, squadPod.y + 170f, 260f, 44f), "RETURN TO MENU");
@@ -404,26 +406,56 @@ namespace Alterverse.UI
             var slots = plan?.Session?.Slots;
             if (slots != null && slots.Length >= 8)
             {
-                int localSlot = CoopRosterBuilder.FindLocalHumanSlot(plan);
-                if (localSlot < 0 || localSlot >= 8) localSlot = 0;
-                int localTeamStart = (localSlot >= 4) ? 4 : 0;
-                int enemyTeamStart = (localTeamStart == 0) ? 4 : 0;
-                if (allied)
-                {
-                    int localIdxInTeam = localSlot - localTeamStart;
-                    int pick = teamIndex <= localIdxInTeam ? teamIndex - 1 : teamIndex;
-                    int slotIdx = localTeamStart + pick;
-                    if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
-                        return slots[slotIdx].Hero;
-                }
-                else
-                {
-                    int slotIdx = enemyTeamStart + teamIndex;
-                    if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
-                        return slots[slotIdx].Hero;
-                }
+                int slotIdx = ResolvePlanSlotIndex(plan, allied, teamIndex);
+                if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
+                    return slots[slotIdx].Hero;
+            }
+            if (OfflineLobbyRoster.Prepared)
+            {
+                int slotIdx = allied ? teamIndex : MatchSession.TeamSize + teamIndex;
+                return OfflineLobbyRoster.AtSafe(slotIdx, allied ? AllyLineupFallback[teamIndex] : EnemyLineupFallback[teamIndex]);
             }
             return allied ? AllyLineupFallback[teamIndex] : EnemyLineupFallback[teamIndex];
+        }
+
+        private static string ResolveSquadPlayerName(bool allied, int teamIndex, HeroId hero)
+        {
+            if (allied && teamIndex == 0) return Alterverse.Profile.PlayerProfile.PlayerName;
+            var plan = CoopAuthority.ActivePlan;
+            var slots = plan?.Session?.Slots;
+            if (slots != null && slots.Length >= 8)
+            {
+                int slotIdx = ResolvePlanSlotIndex(plan, allied, teamIndex);
+                if (slotIdx >= 0 && slotIdx < slots.Length && slots[slotIdx] != null)
+                {
+                    var data = slots[slotIdx];
+                    if (data.IsBot && OnlineMatchPlan.IsSyntheticBotLabel(data.DisplayName))
+                        return OnlineMatchPlan.BotDisplayName(plan.MatchId, data.Team, slotIdx, slots);
+                    if (!string.IsNullOrWhiteSpace(data.DisplayName))
+                        return data.DisplayName;
+                }
+            }
+            if (OfflineLobbyRoster.Prepared)
+            {
+                int slotIdx = allied ? teamIndex : MatchSession.TeamSize + teamIndex;
+                return OfflineLobbyRoster.DisplayNameAt(slotIdx);
+            }
+            return HeroIdentity.NameFor(hero);
+        }
+
+        private static int ResolvePlanSlotIndex(CoopMatchPlan plan, bool allied, int teamIndex)
+        {
+            int localSlot = CoopRosterBuilder.FindLocalHumanSlot(plan);
+            if (localSlot < 0 || localSlot >= 8) localSlot = 0;
+            int localTeamStart = (localSlot >= 4) ? 4 : 0;
+            int enemyTeamStart = (localTeamStart == 0) ? 4 : 0;
+            if (allied)
+            {
+                int localIdxInTeam = localSlot - localTeamStart;
+                int pick = teamIndex == 0 ? localIdxInTeam : (teamIndex <= localIdxInTeam ? teamIndex - 1 : teamIndex);
+                return localTeamStart + pick;
+            }
+            return enemyTeamStart + teamIndex;
         }
 
         private static HeroId ResolveHero()

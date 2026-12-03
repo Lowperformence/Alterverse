@@ -24,12 +24,12 @@ namespace Alterverse.Multiplayer
 
         public static OnlinePlanHandshake Instance { get; private set; }
         public static bool Preparing => Instance != null && Instance.preparing;
-        public static string Status => Instance == null ? "ONLINE PLAN OFFLINE" : Instance.status;
+        public static string Status => Instance == null ? "MATCH READY" : Instance.status;
 
         private CustomMessagingManager messaging;
         private bool attached;
         private bool preparing;
-        private string status = "ONLINE MATCH READY";
+        private string status = "MATCH READY";
         private uint fingerprint;
         private int expectedHumans;
         private float startedAt;
@@ -114,7 +114,7 @@ namespace Alterverse.Multiplayer
             OnlinePartyService online = OnlinePartyService.Instance;
             if (online == null || !online.InParty || !online.IsHost || online.Busy || preparing)
                 return false;
-            if (online.MatchmakingLocked || EdgegapOnlineFlow.Instance?.Busy == true || EdgegapOnlineFlow.Instance?.IsSearching == true)
+            if (online.MatchmakingLocked || (OnlineServerMode.DedicatedServerEnabled && (EdgegapOnlineFlow.Instance?.Busy == true || EdgegapOnlineFlow.Instance?.IsSearching == true)))
                 return false;
             if (!online.AllPresentPlayersReady || online.HasHeroConflict)
             {
@@ -138,11 +138,14 @@ namespace Alterverse.Multiplayer
             OnlineMatchPlan plan;
             try
             {
-                plan = OnlineMatchPlan.Build(matchId, ArenaVariantRuntime.Selected, BotDifficultySettings.OnlineDifficulty, online.Members);
+                ArenaVariant arena = ArenaVariantRuntime.ShuffleEnabled
+                    ? ArenaVariantRuntime.RandomOwnedArena(ArenaVariantRuntime.Selected)
+                    : ArenaVariantRuntime.Selected;
+                plan = OnlineMatchPlan.Build(matchId, arena, BotDifficultySettings.OnlineDifficulty, online.Members);
             }
             catch (Exception ex)
             {
-                status = "ONLINE ROSTER INVALID";
+                status = "MATCH ROSTER INVALID";
                 Debug.LogError("DIMENSIONS FRONT ONLINE: could not build match plan: " + ex.Message);
                 return false;
             }
@@ -157,7 +160,7 @@ namespace Alterverse.Multiplayer
 
             if (expectedHumans <= 1)
             {
-                status = "SOLO ONLINE MATCH • BOTS FILL OPEN SLOTS";
+                status = "MATCH FOUND • PREPARING BATTLEFIELD";
                 LaunchPrepared(true);
                 return true;
             }
@@ -181,7 +184,7 @@ namespace Alterverse.Multiplayer
                 if (clientId != NetworkManager.ServerClientId)
                     messaging.SendNamedMessage(PlanMessage, clientId, writer, NetworkDelivery.ReliableSequenced);
 
-            status = $"SYNCING ONLINE MATCH PLAN • 1/{expectedHumans}";
+            status = $"MATCH FOUND • SYNCING SQUAD 1/{expectedHumans}";
             return true;
         }
 

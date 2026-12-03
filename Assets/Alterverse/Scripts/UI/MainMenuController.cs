@@ -92,7 +92,7 @@ namespace Alterverse.UI
             // Hide any previous arena camera before exposing the menu's first rendered frame.
             Alterverse.Prototype.PrototypeBootstrap.PrepareTransitionFrame();
             if (instance == null) { new GameObject("DF_MainMenu").AddComponent<MainMenuController>(); return; }
-            instance.visible = true; instance.launching = false; instance.coopLaunching=false; instance.page = Page.Home;
+            instance.visible = true; instance.launching = false; instance.coopLaunching=false; instance.ResetSeamlessMatchmaking(); instance.page = Page.Home;
             instance.profileMessage = ""; instance.shopMessage = ""; instance.pageChangedAt = Time.unscaledTime;
             instance.collection?.Invalidate();
             instance.showcase?.InvalidateLoadout();
@@ -114,7 +114,7 @@ namespace Alterverse.UI
             Alterverse.Prototype.PrototypeBootstrap.PrepareTransitionFrame();
             if(instance==null)new GameObject("DF_MainMenu").AddComponent<MainMenuController>();
             if(instance==null)return;
-            instance.visible=true;instance.launching=false;instance.coopLaunching=false;instance.page=Page.Play;
+            instance.visible=true;instance.launching=false;instance.coopLaunching=false;instance.ResetSeamlessMatchmaking();instance.page=Page.Play;
             instance.nameRerollBusy=false;
             instance.profileMessage="";instance.shopMessage="";instance.launchMessage=message??"";
             instance.pageChangedAt=Time.unscaledTime;
@@ -169,9 +169,10 @@ namespace Alterverse.UI
             EdgegapOnlineFlow onlineFlow = EdgegapOnlineFlow.Instance;
             if(page==Page.Play&&!OnlinePartyOverlay.IsOpen&&OnlinePartyOverlay.LastError.Length>0)
                 launchMessage=OnlinePartyOverlay.LastError;
-            if (page == Page.Play && onlineFlow != null &&
+            if (OnlineServerMode.DedicatedServerEnabled && page == Page.Play && onlineFlow != null &&
                 (onlineFlow.Busy || onlineFlow.IsSearching || !string.IsNullOrEmpty(onlineFlow.LastError)))
                 launchMessage = onlineFlow.Status;
+            UpdateSeamlessMatchmaking();
             bool previewSkin=page==Page.Shop&&skinShop&&!shardShop&&!itemShop&&!weaponShop&&!mapShop&&!battlePassShop&&!heroShop&&!rouletteShop;
             bool previewInventory=page==Page.Inventory&&collection.InventoryPreview;
             bool previewWeapon=page==Page.Shop&&weaponShop;
@@ -186,6 +187,7 @@ namespace Alterverse.UI
             if (!OnlinePartyOverlay.IsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (languagePicker.IsOpen) languagePicker.Close();
+                else if (seamlessMatchmaking && !seamlessMatchFound) CancelSeamlessMatchmaking();
                 else if (launching) launching = false;
                 else SetPage(Page.Home);
             }
@@ -193,7 +195,8 @@ namespace Alterverse.UI
         }
         private void SetPage(Page next)
         {
-            if (page == next || launching) return;
+            if (page == next || launching || seamlessMatchFound) return;
+            if (seamlessMatchmaking && next != Page.Coop) ResetSeamlessMatchmaking();
             FlushAudio(); languagePicker.Close(); page = next; pageChangedAt = Time.unscaledTime;
             profileMessage = ""; shopMessage = ""; GUI.FocusControl(null);
             confirmRoute=confirmPlayer=confirmLabel=null;
@@ -278,7 +281,8 @@ namespace Alterverse.UI
                 if(theme.Navigation(new Rect(rail,162+i*48,202,42),GameLanguage.Text(NavigationLabels[i]),NavigationIcon(NavigationPages[i]),
                     primary:i==0,selected:page==NavigationPages[i]))SetPage(NavigationPages[i]);
             float headerWidth=ContentWidth-448-(DiscordClickReward.Claimed?0:252);
-            theme.FitLabel(new Rect(Left,25,headerWidth,30),"COMMAND DECK  /  "+page.ToString().ToUpperInvariant(),theme.Heading);
+            string pageHeader=page==Page.Coop&&!OnlineServerMode.DedicatedServerEnabled?"MATCHMAKING":page.ToString().ToUpperInvariant();
+            theme.FitLabel(new Rect(Left,25,headerWidth,30),"COMMAND DECK  /  "+pageHeader,theme.Heading);
             theme.Label(new Rect(Left,57,headerWidth,22),$"LEVEL {PlayerExperience.Level}",theme.Small,true);
             DrawDiscordButton(new Rect(Right-432f,29f,140f,38f));
             DrawShardWallet(new Rect(Right-280,20,280,56));
@@ -699,29 +703,48 @@ namespace Alterverse.UI
                     :ArenaBrowseStatus(browsed.Variant,owned,selectedNow));
             }
 
-            const float matchButtonGap = 8f;
-            float matchButtonWidth = (w - matchButtonGap * 2) / 3f;
             bool heroReleaseLocked = !HeroUnlockCatalog.Released(deploymentHero);
             bool matchButtonsEnabled = AccountServerBootstrap.CloudProfileReady &&
-                !choosingMatchMode && !OnlinePlanHandshake.Preparing &&
+                !choosingMatchMode && !OnlinePlanHandshake.Preparing && !seamlessMatchmaking &&
                 !RankedPanel.Visible && RankedService.Instance?.Searching != true && RankedService.Instance?.Busy != true &&
                 (EdgegapOnlineFlow.Instance == null || !EdgegapOnlineFlow.Instance.Busy) &&
                 (OnlinePartyService.Instance == null || !OnlinePartyService.Instance.Busy) &&
                 (CoopLobbyService.Instance == null || !CoopLobbyService.Instance.Busy);
-            Rect onlineBtnRect = new Rect(Left,620,matchButtonWidth,58);
-            Rect rankedBtnRect = new Rect(Left+matchButtonWidth+matchButtonGap,620,matchButtonWidth,58);
-            Rect offlineBtnRect = new Rect(Left+2*(matchButtonWidth+matchButtonGap),620,matchButtonWidth,58);
-            if (theme.Action(onlineBtnRect,"Play Online",true,
-                enabled:matchButtonsEnabled,locked:heroReleaseLocked)) _ = BeginOnlineMatchmakingAsync();
-            if (matchButtonsEnabled && !heroReleaseLocked)
-                DimensionUiMotif.DrawButtonShimmer(onlineBtnRect,Texture2D.whiteTexture,iceBlue,Time.unscaledTime,onlineBtnRect.Contains(Event.current.mousePosition));
-            if (theme.Action(rankedBtnRect,"Ranked",true,
-                enabled:matchButtonsEnabled && HeroUnlockInventory.Owned((HeroId)selectedHero),locked:heroReleaseLocked || !RankedAvailability.Enabled))
-            { PlayerHeroSelection.Select((HeroId)selectedHero); RankedPanel.Show(); }
-            if (theme.Action(offlineBtnRect,"Play Offline",primary:true,
-                enabled:matchButtonsEnabled,locked:heroReleaseLocked)) OpenOfflineLobby();
-            if (matchButtonsEnabled && !heroReleaseLocked)
-                DimensionUiMotif.DrawButtonShimmer(offlineBtnRect,Texture2D.whiteTexture,thermalOrange,Time.unscaledTime+1.2f,offlineBtnRect.Contains(Event.current.mousePosition));
+
+            if (OnlineServerMode.DedicatedServerEnabled)
+            {
+                const float matchButtonGap = 8f;
+                float matchButtonWidth = (w - matchButtonGap * 2) / 3f;
+                Rect onlineBtnRect = new Rect(Left,620,matchButtonWidth,58);
+                Rect rankedBtnRect = new Rect(Left+matchButtonWidth+matchButtonGap,620,matchButtonWidth,58);
+                Rect offlineBtnRect = new Rect(Left+2*(matchButtonWidth+matchButtonGap),620,matchButtonWidth,58);
+                if (theme.Action(onlineBtnRect,"Play Online",true,
+                    enabled:matchButtonsEnabled,locked:heroReleaseLocked)) _ = BeginOnlineMatchmakingAsync();
+                if (matchButtonsEnabled && !heroReleaseLocked)
+                    DimensionUiMotif.DrawButtonShimmer(onlineBtnRect,Texture2D.whiteTexture,iceBlue,Time.unscaledTime,onlineBtnRect.Contains(Event.current.mousePosition));
+                if (theme.Action(rankedBtnRect,"Ranked",true,
+                    enabled:matchButtonsEnabled && HeroUnlockInventory.Owned((HeroId)selectedHero),locked:heroReleaseLocked || !RankedAvailability.Enabled))
+                { PlayerHeroSelection.Select((HeroId)selectedHero); RankedPanel.Show(); }
+                if (theme.Action(offlineBtnRect,"Play Offline",primary:true,
+                    enabled:matchButtonsEnabled,locked:heroReleaseLocked)) OpenOfflineLobby();
+                if (matchButtonsEnabled && !heroReleaseLocked)
+                    DimensionUiMotif.DrawButtonShimmer(offlineBtnRect,Texture2D.whiteTexture,thermalOrange,Time.unscaledTime+1.2f,offlineBtnRect.Contains(Event.current.mousePosition));
+            }
+            else
+            {
+                const float matchButtonGap = 12f;
+                float matchButtonWidth = (w - matchButtonGap) * .5f;
+                Rect playGameBtnRect = new Rect(Left,620,matchButtonWidth,58);
+                Rect hostLobbyBtnRect = new Rect(Left+matchButtonWidth+matchButtonGap,620,matchButtonWidth,58);
+                if (theme.Action(playGameBtnRect,"PLAY GAME",true,
+                    enabled:matchButtonsEnabled,locked:heroReleaseLocked)) BeginSeamlessMatchmaking();
+                if (matchButtonsEnabled && !heroReleaseLocked)
+                    DimensionUiMotif.DrawButtonShimmer(playGameBtnRect,Texture2D.whiteTexture,iceBlue,Time.unscaledTime,playGameBtnRect.Contains(Event.current.mousePosition));
+                if (theme.Action(hostLobbyBtnRect,"HOST LOBBY",true,
+                    enabled:matchButtonsEnabled,locked:heroReleaseLocked)) _ = BeginOnlineMatchmakingAsync();
+                if (matchButtonsEnabled && !heroReleaseLocked)
+                    DimensionUiMotif.DrawButtonShimmer(hostLobbyBtnRect,Texture2D.whiteTexture,thermalOrange,Time.unscaledTime+1.2f,hostLobbyBtnRect.Contains(Event.current.mousePosition));
+            }
             theme.Label(new Rect(Left,684,w,22),launchMessage.Length>0?launchMessage:GameInviteShare.Status.Length>0?GameInviteShare.Status:
                 !AccountServerBootstrap.CloudProfileReady?"WAIT FOR CLOUD SYNC  /  PROFILE > GOOGLE ACCOUNT":
                 arenaShuffle?"ARENA SHUFFLE  /  RANDOM OWNED MAP":
@@ -738,7 +761,6 @@ namespace Alterverse.UI
             theme.Label(new Rect(x+24,578,rw-106,24),Roles[selectedHero],theme.Small,true);
             if (theme.Action(new Rect(x+24,620,rw-48,54),"CHANGE HERO")) SetPage(Page.Heroes);
         }
-        private void DrawCoop()=>DrawOfflineLobby();
         private void DrawHeroes()
         {
             const float rosterWidth=244f,rowStep=48f;
@@ -1614,38 +1636,49 @@ namespace Alterverse.UI
             if (RankedService.Instance?.Searching == true || RankedService.Instance?.Busy == true) return;
             if (launching || choosingMatchMode || !PrepareSelectedMatch()) return;
             if (CoopLobbyService.Instance?.InLobby == true)
-            { launchMessage="Leave the private co-op lobby before opening an online party."; return; }
+            { launchMessage="Leave the active lobby before opening a friend lobby."; return; }
             OnlinePartyOverlay.Show();
-            launchMessage="Create a friend party, enter an invite code or find a match.";
+            launchMessage=OnlineServerMode.DedicatedServerEnabled
+                ? "Create a friend party, enter an invite code or find a match."
+                : "Host a lobby on this device or join a friend with an invite code.";
             await System.Threading.Tasks.Task.CompletedTask;
         }
 
         private async System.Threading.Tasks.Task BeginOfflineMatchAsync()
         {
             if (RankedService.Instance?.Searching == true || RankedService.Instance?.Busy == true) return;
-            if(launching || choosingMatchMode || !PrepareSelectedMatch())return;
+            if(launching || choosingMatchMode || !PrepareSelectedMatch())
+            {
+                ResetSeamlessMatchmaking();
+                return;
+            }
             var online=OnlinePartyService.Instance;
             var coop=CoopLobbyService.Instance;
             if(OnlinePlanHandshake.Preparing || online!=null&&online.Busy || coop!=null&&coop.Busy ||
-                EdgegapOnlineFlow.Instance!=null&&EdgegapOnlineFlow.Instance.Busy)return;
+                EdgegapOnlineFlow.Instance!=null&&EdgegapOnlineFlow.Instance.Busy)
+            {
+                ResetSeamlessMatchmaking();
+                return;
+            }
             choosingMatchMode=true;
             try
             {
-                if(EdgegapOnlineFlow.Instance!=null)await EdgegapOnlineFlow.Instance.LeavePartyAsync();
+                if(OnlineServerMode.DedicatedServerEnabled && EdgegapOnlineFlow.Instance!=null)await EdgegapOnlineFlow.Instance.LeavePartyAsync();
                 else if(online!=null&&online.InParty)await online.LeavePartyAsync();
                 if(online!=null&&online.InParty)
-                {launchMessage="Could not leave the online party. Please try again.";return;}
+                {ResetSeamlessMatchmaking();launchMessage="Could not leave the active lobby. Please try again.";return;}
                 if(coop!=null&&coop.InLobby)await coop.LeaveLobbyAsync();
                 if(coop!=null&&coop.InLobby)
-                {launchMessage="Could not leave the co-op lobby. Please try again.";return;}
+                {ResetSeamlessMatchmaking();launchMessage="Could not leave the active lobby. Please try again.";return;}
                 OnlinePartyOverlay.Hide();
                 CoopAuthority.EndMatch();
                 BeginLaunch();
             }
             catch(System.Exception ex)
             {
-                launchMessage="Offline match could not start.";
-                Debug.LogError("DIMENSIONS FRONT: offline launch failed: "+ex.Message);
+                ResetSeamlessMatchmaking();
+                launchMessage="Match could not start. Please try again.";
+                Debug.LogError("DIMENSIONS FRONT: match launch failed: "+ex.Message);
             }
             finally { choosingMatchMode=false; }
         }
@@ -1741,7 +1774,7 @@ namespace Alterverse.UI
             bool restarting=GameObject.Find("DF_MatchWorld")!=null;
             MatchEntryCurtain.Begin();
             Alterverse.Prototype.PrototypeBootstrap.PrepareTransitionFrame();
-            launching=false;visible=false;MatchClock.Set(PauseReason.Result,false);MatchClock.Set(PauseReason.Menu,false);
+            launching=false;visible=false;ResetSeamlessMatchmaking();MatchClock.Set(PauseReason.Result,false);MatchClock.Set(PauseReason.Menu,false);
             // Hide before building: a failed build can synchronously restore this menu.
             // Hiding afterwards would overwrite that recovery and leave a black screen.
             gameObject.SetActive(false);

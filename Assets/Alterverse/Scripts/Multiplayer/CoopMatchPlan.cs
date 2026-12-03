@@ -63,14 +63,17 @@ namespace Alterverse.Multiplayer
             while(allySlot<MatchSession.TeamSize)
             {
                 HeroId hero=BotHeroPool.Next(alliedOrder,humanHeroes,ref cursor);humanHeroes.Add(hero);
-                if(!session.TryAssign(allySlot,BotSlot($"ally-{allySlot}",hero,0)))throw new InvalidOperationException("Could not assign allied co-op bot.");
+                string botName=OnlineMatchPlan.BotDisplayName(session.SessionId,0,allySlot,session.Slots);
+                if(!session.TryAssign(allySlot,BotSlot($"ally-{allySlot}",botName,hero,0)))throw new InvalidOperationException("Could not assign allied co-op bot.");
                 allySlot++;
             }
             var enemies=BotHeroPool.Shuffled(session.SessionId,1);var enemyUsed=new HashSet<HeroId>();cursor=0;
             for(int i=0;i<MatchSession.TeamSize;i++)
             {
                 var hero=BotHeroPool.Next(enemies,enemyUsed,ref cursor);enemyUsed.Add(hero);
-                if(!session.TryAssign(MatchSession.TeamSize+i,BotSlot($"enemy-{i}",hero,1)))throw new InvalidOperationException("Could not assign enemy co-op bot.");
+                int enemySlot=MatchSession.TeamSize+i;
+                string botName=OnlineMatchPlan.BotDisplayName(session.SessionId,1,enemySlot,session.Slots);
+                if(!session.TryAssign(enemySlot,BotSlot($"enemy-{i}",botName,hero,1)))throw new InvalidOperationException("Could not assign enemy co-op bot.");
             }
 
             if(!session.IsFull)throw new InvalidOperationException($"Co-op match plan must fill all {MatchSession.MaxPlayers} match slots.");
@@ -108,7 +111,7 @@ namespace Alterverse.Multiplayer
                 HeroId hero=human?old.Hero:BotHeroPool.Next(botOrder[old.Team],used[old.Team],ref cursors[old.Team]);used[old.Team].Add(hero);
                 var slot = new MatchPlayerSlot {
                     PlayerId = human || old.IsBot ? old.PlayerId : "round-bot-" + i,
-                    DisplayName = human || old.IsBot ? old.DisplayName : (previous is OnlineMatchPlan ? OnlineMatchPlan.BotDisplayName(id, old.Team, i, next.Session.Slots) : hero.ToString()),
+                    DisplayName = human || (old.IsBot && !OnlineMatchPlan.IsSyntheticBotLabel(old.DisplayName)) ? old.DisplayName : OnlineMatchPlan.BotDisplayName(id, old.Team, i, next.Session.Slots),
                     Team = old.Team, Hero = hero, BattleItem = BattleItemType.None, IsLocal = human && old.IsLocal,
                     IsBot = !human, Ready = true, Connected = true, IsHost = human && old.IsHost
                 };
@@ -133,10 +136,10 @@ namespace Alterverse.Multiplayer
             IsHost=host
         };
 
-        private static MatchPlayerSlot BotSlot(string id,HeroId hero,int team)=>new()
+        private static MatchPlayerSlot BotSlot(string id,string displayName,HeroId hero,int team)=>new()
         {
             PlayerId=id,
-            DisplayName=id,
+            DisplayName=string.IsNullOrWhiteSpace(displayName)?id:displayName,
             Team=team,
             Hero=hero,
             BattleItem=BattleItemType.None,
