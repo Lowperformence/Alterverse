@@ -417,7 +417,8 @@ namespace Alterverse.UI
             theme.Label(new Rect(brandX + 4f, 104f, 360f, 36f), "F  R  O  N  T", homeSubtitle);
             DimensionUiMotif.DrawHeaderLine(new Rect(brandX + 4f, 142f, 268f, 2f),
                 Texture2D.whiteTexture, heroAccent, FrontEndTheme.Accent, Time.unscaledTime);
-            theme.Label(new Rect(brandX + 4f, 150f, 480f, 24f),
+            float brandTaglineWidth = Mathf.Max(220f, heroX - brandX - 70f);
+            theme.FitLabel(new Rect(brandX + 4f, 150f, brandTaglineWidth, 24f),
                 "BEYOND BORDERS. HIGHER HORIZONS.", theme.Small, true);
 
             Rect profile = new Rect(Right - 280f, 24f, 280f, 70f);
