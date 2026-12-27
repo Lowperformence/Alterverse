@@ -387,69 +387,113 @@ namespace Alterverse.UI
 
         private void DrawHome()
         {
-            float navWidth=252f;
-            float heroX=Left+ContentWidth*.62f;
-            Rect heroStageRect=HomeHeroPreviewRect(heroX);
-            Color heroAccent=Alterverse.Visuals.StylizedArtDirection.HeroAccent((HeroId)selectedHero);
-            DimensionUiMotif.DrawDimensionalRiftStage(heroStageRect,Texture2D.whiteTexture,heroAccent,Time.unscaledTime,
-                showcase!=null?showcase.SwitchPulse:0f,showcase!=null?showcase.UserYawOffset:0f);
+            // Home is split into a generous navigation rail on the left and a branded
+            // hero/showcase area on the right. Keep all geometry in the existing 1500x720
+            // menu coordinate system so safe-area scaling remains unchanged.
+            float navWidth = Mathf.Min(360f, ContentWidth * .28f);
+            float brandX = Left + navWidth + 34f;
+            float heroX = Left + ContentWidth * .62f;
+            Rect heroStageRect = HomeHeroPreviewRect(heroX);
+            Color heroAccent = Alterverse.Visuals.StylizedArtDirection.HeroAccent((HeroId)selectedHero);
+            DimensionUiMotif.DrawDimensionalRiftStage(heroStageRect, Texture2D.whiteTexture, heroAccent, Time.unscaledTime,
+                showcase != null ? showcase.SwitchPulse : 0f, showcase != null ? showcase.UserYawOffset : 0f);
             // Render the actual selected loadout over the environment, without an opaque card.
-            if(showcase?.Image!=null)
-                GUI.DrawTexture(heroStageRect,showcase.Image,ScaleMode.ScaleToFit,true);
+            if (showcase?.Image != null)
+                GUI.DrawTexture(heroStageRect, showcase.Image, ScaleMode.ScaleToFit, true);
             HandleHeroStageDrag(heroStageRect);
 
-            homeLogo??=new GUIStyle(theme.Title){fontSize=64,fontStyle=FontStyle.Normal};
-            theme.FitLabel(new Rect(Left,58,ContentWidth*.67f,80),"DIMENSIONS",homeLogo);
-            if(homeSubtitle==null){homeSubtitle=new GUIStyle(theme.Heading);homeSubtitle.normal.textColor=FrontEndTheme.Accent;}
-            theme.Label(new Rect(Left+4,131,530,36),"F  R  O  N  T",homeSubtitle);
-            DimensionUiMotif.DrawHeaderLine(new Rect(Left+4,168,268,2),Texture2D.whiteTexture,heroAccent,FrontEndTheme.Accent,Time.unscaledTime);
-            theme.Label(new Rect(Left+4,174,600,26),"BEYOND BORDERS. HIGHER HORIZONS.",theme.Small,true);
-
-            Rect profile=new Rect(Right-280,24,280,70);
-            theme.Panel(profile);
-            AvatarBadgeRenderer.Draw(new Rect(profile.x+12,profile.y+12,44,44),PlayerProfile.Avatar,Texture2D.whiteTexture,Time.unscaledTime);
-            theme.FitLabel(new Rect(profile.x+68,profile.y+8,196,25),PlayerProfile.PlayerName,theme.Body);
-            theme.Label(new Rect(profile.x+68,profile.y+32,196,23),$"LEVEL {PlayerExperience.Level}",theme.Small,true);
-            theme.Progress(new Rect(profile.x+68,profile.y+60,194,3),PlayerExperience.LevelProgress);
-            if(GUI.Button(profile,GUIContent.none,GUIStyle.none))SetPage(Page.Profile);
-            DrawShardWallet(new Rect(profile.x-292,profile.y,280,profile.height));
-            DrawDiscordButton(new Rect(profile.xMax-148f,profile.yMax+8f,148f,38f));
-
-            FrontEndTheme.Fill(new Rect(Left,246,1,276),new Color(.66f,.75f,.84f,.45f));
-            int[] homeNavigation=HomeNavigation;
-            for(int row=0;row<homeNavigation.Length;row++)
+            // Move the game wordmark away from the navigation rail and give it a clear
+            // dedicated brand area on the upper-right half of the home screen.
+            homeLogo ??= new GUIStyle(theme.Title) { fontSize = 62, fontStyle = FontStyle.Normal };
+            float brandWidth = Mathf.Min(620f, ContentWidth * .49f);
+            theme.FitLabel(new Rect(brandX, 34f, brandWidth, 76f), "DIMENSIONS", homeLogo);
+            if (homeSubtitle == null)
             {
-                int i=homeNavigation[row];
-                Rect navRect=new Rect(Left+10,246+row*56,navWidth-10,48);
-                if(theme.Navigation(navRect,GameLanguage.Text(NavigationLabels[i]),NavigationIcon(NavigationPages[i]),primary:row==0))
-                    SetPage(NavigationPages[i]);
-                if(row==0)
-                    DimensionUiMotif.DrawButtonShimmer(navRect,Texture2D.whiteTexture,FrontEndTheme.Accent,Time.unscaledTime,navRect.Contains(Event.current.mousePosition));
+                homeSubtitle = new GUIStyle(theme.Heading);
+                homeSubtitle.normal.textColor = FrontEndTheme.Accent;
             }
-            float textX=Left+navWidth+38;
-            float textWidth=Mathf.Max(230,heroX-textX+30);
-            theme.FitLabel(new Rect(textX,250,textWidth,28),"CHOOSE. DEPLOY. CONQUER.",homeSubtitle);
-            theme.Label(new Rect(textX,286,textWidth,90),"TWO REALITIES.\nONE FRONT.",theme.Title);
-            theme.Label(new Rect(textX,382,textWidth-12,62),"Choose your hero. Fight alongside your team. Claim the Hotzone and break the enemy core.",theme.Body,true);
+            theme.Label(new Rect(brandX + 4f, 104f, 360f, 36f), "F  R  O  N  T", homeSubtitle);
+            DimensionUiMotif.DrawHeaderLine(new Rect(brandX + 4f, 142f, 268f, 2f),
+                Texture2D.whiteTexture, heroAccent, FrontEndTheme.Accent, Time.unscaledTime);
+            theme.Label(new Rect(brandX + 4f, 150f, 480f, 24f),
+                "BEYOND BORDERS. HIGHER HORIZONS.", theme.Small, true);
+
+            Rect profile = new Rect(Right - 280f, 24f, 280f, 70f);
+            theme.Panel(profile);
+            AvatarBadgeRenderer.Draw(new Rect(profile.x + 12f, profile.y + 12f, 44f, 44f),
+                PlayerProfile.Avatar, Texture2D.whiteTexture, Time.unscaledTime);
+            theme.FitLabel(new Rect(profile.x + 68f, profile.y + 8f, 196f, 25f),
+                PlayerProfile.PlayerName, theme.Body);
+            theme.Label(new Rect(profile.x + 68f, profile.y + 32f, 196f, 23f),
+                $"LEVEL {PlayerExperience.Level}", theme.Small, true);
+            theme.Progress(new Rect(profile.x + 68f, profile.y + 60f, 194f, 3f),
+                PlayerExperience.LevelProgress);
+            if (GUI.Button(profile, GUIContent.none, GUIStyle.none)) SetPage(Page.Profile);
+            DrawShardWallet(new Rect(profile.x - 292f, profile.y, 280f, profile.height));
+            DrawDiscordButton(new Rect(profile.xMax - 148f, profile.yMax + 8f, 148f, 38f));
+
+            // Five primary destinations now occupy the complete left column. Larger hit
+            // targets and wider labels are easier to use on touch screens.
+            FrontEndTheme.Fill(new Rect(Left, 166f, 1f, 354f), new Color(.66f, .75f, .84f, .45f));
+            int[] homeNavigation = HomeNavigation;
+            const float navTop = 176f;
+            const float navHeight = 58f;
+            const float navGap = 10f;
+            for (int row = 0; row < homeNavigation.Length; row++)
+            {
+                int i = homeNavigation[row];
+                Rect navRect = new Rect(Left + 10f, navTop + row * (navHeight + navGap),
+                    navWidth - 10f, navHeight);
+                if (theme.Navigation(navRect, GameLanguage.Text(NavigationLabels[i]),
+                    NavigationIcon(NavigationPages[i]), primary: row == 0))
+                    SetPage(NavigationPages[i]);
+                if (row == 0)
+                    DimensionUiMotif.DrawButtonShimmer(navRect, Texture2D.whiteTexture,
+                        FrontEndTheme.Accent, Time.unscaledTime,
+                        navRect.Contains(Event.current.mousePosition));
+            }
+
+            // The product message sits beside navigation, while the selected hero remains
+            // the visual centrepiece and its caption stays attached to the preview stage.
+            float textX = brandX;
+            float textWidth = Mathf.Max(250f, heroX - textX - 28f);
+            theme.FitLabel(new Rect(textX, 214f, textWidth, 30f),
+                "CHOOSE. DEPLOY. CONQUER.", homeSubtitle);
+            theme.Label(new Rect(textX, 252f, textWidth, 84f),
+                "TWO REALITIES.\nONE FRONT.", theme.Title);
+            theme.Label(new Rect(textX, 342f, Mathf.Max(220f, textWidth - 12f), 68f),
+                "Choose your hero. Fight alongside your team. Claim the Hotzone and break the enemy core.",
+                theme.Body, true);
 
             DrawHomeHeroSpotlightCaption(heroAccent);
 
             SyncHomeBannerBlockState();
-            const float blockerW=176f;
-            const float blockerGap=8f;
-            float footerWidth=ContentWidth*.66f;
-            if (HomeAdvertisingActive) footerWidth=Mathf.Min(footerWidth,HomeBannerMenuRect.x-blockerW-blockerGap-Left-14f);
-            float cardWidth=Mathf.Min(232,(footerWidth-24)/3f);
-            DrawHomeCard(new Rect(Left,542,cardWidth,126),"01  /  DEPLOYMENT","ENTER THE FRONT",Page.Play);
-            DrawHomeCard(new Rect(Left+cardWidth+12,542,cardWidth,126),"02  /  SEASON REWARDS","BATTLE PASS",Page.BattlePass);
-            DrawHomeCard(new Rect(Left+(cardWidth+12)*2,542,cardWidth,126),"03  /  DAILY OBJECTIVES","MISSIONS",Page.Quests);
-            if(theme.Navigation(new Rect(Left,672,cardWidth,44),GameLanguage.Text("RANKING"),NavigationIcon(Page.Leaderboard)))SetPage(Page.Leaderboard);
-            if(theme.Navigation(new Rect(Left+cardWidth+12,672,cardWidth,44),GameLanguage.Text("SETTINGS"),NavigationIcon(Page.Settings)))SetPage(Page.Settings);
-            if(theme.Navigation(new Rect(Left+(cardWidth+12)*2,672,cardWidth,44),GameLanguage.Text("CLANS"),NavigationIcon(Page.Clans)))SetPage(Page.Clans);
+            const float blockerW = 176f;
+            const float blockerGap = 8f;
+            float footerWidth = ContentWidth * .66f;
+            if (HomeAdvertisingActive)
+                footerWidth = Mathf.Min(footerWidth,
+                    HomeBannerMenuRect.x - blockerW - blockerGap - Left - 14f);
+            float cardWidth = Mathf.Min(232f, (footerWidth - 24f) / 3f);
+            DrawHomeCard(new Rect(Left, 542f, cardWidth, 126f),
+                "01  /  DEPLOYMENT", "ENTER THE FRONT", Page.Play);
+            DrawHomeCard(new Rect(Left + cardWidth + 12f, 542f, cardWidth, 126f),
+                "02  /  SEASON REWARDS", "BATTLE PASS", Page.BattlePass);
+            DrawHomeCard(new Rect(Left + (cardWidth + 12f) * 2f, 542f, cardWidth, 126f),
+                "03  /  DAILY OBJECTIVES", "MISSIONS", Page.Quests);
+            if (theme.Navigation(new Rect(Left, 672f, cardWidth, 44f),
+                GameLanguage.Text("RANKING"), NavigationIcon(Page.Leaderboard)))
+                SetPage(Page.Leaderboard);
+            if (theme.Navigation(new Rect(Left + cardWidth + 12f, 672f, cardWidth, 44f),
+                GameLanguage.Text("SETTINGS"), NavigationIcon(Page.Settings)))
+                SetPage(Page.Settings);
+            if (theme.Navigation(new Rect(Left + (cardWidth + 12f) * 2f, 672f, cardWidth, 44f),
+                GameLanguage.Text("CLANS"), NavigationIcon(Page.Clans)))
+                SetPage(Page.Clans);
             DrawHomeNews();
             DrawHomeAdvertising();
             if (HomeAdvertisingActive)
-                DrawHomeBannerBlocker(blockerW,blockerGap);
+                DrawHomeBannerBlocker(blockerW, blockerGap);
         }
 
         private static void SyncHomeBannerBlockState()
