@@ -390,7 +390,9 @@ namespace Alterverse.UI
             // Home is split into a generous navigation rail on the left and a branded
             // hero/showcase area on the right. Keep all geometry in the existing 1500x720
             // menu coordinate system so safe-area scaling remains unchanged.
-            float navWidth = Mathf.Min(360f, ContentWidth * .28f);
+            // Use the full left-hand area as a two-column navigation grid.
+            // Button actions remain the same; only their hit rectangles change.
+            float navWidth = Mathf.Min(600f, ContentWidth * .40f);
             float brandX = Left + navWidth + 34f;
             float heroX = Left + ContentWidth * .62f;
             Rect heroStageRect = HomeHeroPreviewRect(heroX);
@@ -432,22 +434,28 @@ namespace Alterverse.UI
             DrawShardWallet(new Rect(profile.x - 292f, profile.y, 280f, profile.height));
             DrawDiscordButton(new Rect(profile.xMax - 148f, profile.yMax + 8f, 148f, 38f));
 
-            // Five primary destinations now occupy the complete left column. Larger hit
-            // targets and wider labels are easier to use on touch screens.
-            FrontEndTheme.Fill(new Rect(Left, 166f, 1f, 354f), new Color(.66f, .75f, .84f, .45f));
+            // Five primary destinations fill the left area in a two-column grid.
+            // The same NavigationPages callbacks are preserved for every button.
             int[] homeNavigation = HomeNavigation;
-            const float navTop = 176f;
-            const float navHeight = 58f;
-            const float navGap = 10f;
-            for (int row = 0; row < homeNavigation.Length; row++)
+            const float navTop = 178f;
+            const float navHeight = 70f;
+            const float navColumnGap = 18f;
+            const float navRowGap = 14f;
+            float navColumnWidth = (navWidth - 10f - navColumnGap) * .5f;
+            FrontEndTheme.Fill(new Rect(Left, navTop - 12f, navWidth, 3f),
+                new Color(.66f, .75f, .84f, .45f));
+            for (int index = 0; index < homeNavigation.Length; index++)
             {
-                int i = homeNavigation[row];
-                Rect navRect = new Rect(Left + 10f, navTop + row * (navHeight + navGap),
-                    navWidth - 10f, navHeight);
+                int i = homeNavigation[index];
+                int column = index % 2;
+                int row = index / 2;
+                float navX = Left + 10f + column * (navColumnWidth + navColumnGap);
+                float navY = navTop + row * (navHeight + navRowGap);
+                Rect navRect = new Rect(navX, navY, navColumnWidth, navHeight);
                 if (theme.Navigation(navRect, GameLanguage.Text(NavigationLabels[i]),
-                    NavigationIcon(NavigationPages[i]), primary: row == 0))
+                    NavigationIcon(NavigationPages[i]), primary: index == 0))
                     SetPage(NavigationPages[i]);
-                if (row == 0)
+                if (index == 0)
                     DimensionUiMotif.DrawButtonShimmer(navRect, Texture2D.whiteTexture,
                         FrontEndTheme.Accent, Time.unscaledTime,
                         navRect.Contains(Event.current.mousePosition));
