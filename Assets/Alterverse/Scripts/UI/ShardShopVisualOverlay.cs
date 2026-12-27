@@ -107,6 +107,26 @@ namespace Alterverse.UI
             DrawCluster(new Rect(card.x+16,card.y+8,86,94),2,new Color(.40f,1f,.90f));
         }
 
+        /// <summary>Draws a single normal shard crystal with a soft pulsing glow.</summary>
+        public static void DrawShardIcon(Rect rect)
+        {
+            if(Event.current==null||Event.current.type!=EventType.Repaint)return;
+            EnsureArtwork();
+            Color previous=GUI.color;
+            try
+            {
+                float pulse=.90f+.10f*Mathf.Sin(Time.unscaledTime*1.8f);
+                GUI.color=new Color(.18f,.84f,1f,.62f*pulse);
+                GUI.DrawTexture(new Rect(rect.x-10f,rect.y-8f,rect.width+20f,rect.height+16f),glow,ScaleMode.StretchToFill,true);
+                GUI.color=previous;
+                GUI.DrawTexture(rect,crystal,ScaleMode.ScaleToFit,true);
+                float cx=rect.center.x+rect.width*.18f,cy=rect.y+rect.height*.26f;
+                Fill(new Rect(cx-5f,cy,11f,1.5f),new Color(1f,1f,1f,.85f*pulse));
+                Fill(new Rect(cx,cy-5f,1.5f,11f),new Color(1f,1f,1f,.85f*pulse));
+            }
+            finally { GUI.color=previous; }
+        }
+
         static void DrawCluster(Rect art,int tier,Color accent)
         {
             Color previous=GUI.color;

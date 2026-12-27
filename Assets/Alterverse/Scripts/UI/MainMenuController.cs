@@ -390,8 +390,8 @@ namespace Alterverse.UI
             // Home is split into a generous navigation rail on the left and a branded
             // hero/showcase area on the right. Keep all geometry in the existing 1500x720
             // menu coordinate system so safe-area scaling remains unchanged.
-            float navWidth = Mathf.Min(360f, ContentWidth * .28f);
-            float brandX = Left + navWidth + 34f;
+            float navWidth = Mathf.Clamp(ContentWidth * .29f, 330f, 392f);
+            float brandX = Left + navWidth + 28f;
             float heroX = Left + ContentWidth * .62f;
             Rect heroStageRect = HomeHeroPreviewRect(heroX);
             Color heroAccent = Alterverse.Visuals.StylizedArtDirection.HeroAccent((HeroId)selectedHero);
@@ -405,17 +405,17 @@ namespace Alterverse.UI
             // Move the game wordmark away from the navigation rail and give it a clear
             // dedicated brand area on the upper-right half of the home screen.
             homeLogo ??= new GUIStyle(theme.Title) { fontSize = 62, fontStyle = FontStyle.Normal };
-            float brandWidth = Mathf.Min(390f, ContentWidth * .34f);
+            float brandWidth = Mathf.Clamp(heroX - brandX - 60f, 250f, 362f);
             theme.FitLabel(new Rect(brandX, 34f, brandWidth, 76f), "DIMENSIONS", homeLogo);
             if (homeSubtitle == null)
             {
                 homeSubtitle = new GUIStyle(theme.Heading);
                 homeSubtitle.normal.textColor = FrontEndTheme.Accent;
             }
-            theme.Label(new Rect(brandX + 4f, 104f, 360f, 36f), "F  R  O  N  T", homeSubtitle);
-            DimensionUiMotif.DrawHeaderLine(new Rect(brandX + 4f, 142f, 268f, 2f),
+            theme.Label(new Rect(brandX + 4f, 104f, Mathf.Min(360f, brandWidth), 36f), "F  R  O  N  T", homeSubtitle);
+            DimensionUiMotif.DrawHeaderLine(new Rect(brandX + 4f, 142f, Mathf.Min(268f, brandWidth - 8f), 2f),
                 Texture2D.whiteTexture, heroAccent, FrontEndTheme.Accent, Time.unscaledTime);
-            theme.Label(new Rect(brandX + 4f, 150f, 480f, 24f),
+            theme.Label(new Rect(brandX + 4f, 150f, Mathf.Max(260f, heroX - brandX - 40f), 24f),
                 "BEYOND BORDERS. HIGHER HORIZONS.", theme.Small, true);
 
             Rect profile = new Rect(Right - 280f, 24f, 280f, 70f);
@@ -432,13 +432,14 @@ namespace Alterverse.UI
             DrawShardWallet(new Rect(profile.x - 292f, profile.y, 280f, profile.height));
             DrawDiscordButton(new Rect(profile.xMax - 148f, profile.yMax + 8f, 148f, 38f));
 
-            // Five primary destinations now occupy the complete left column. Larger hit
-            // targets and wider labels are easier to use on touch screens.
-            FrontEndTheme.Fill(new Rect(Left, 166f, 1f, 354f), new Color(.66f, .75f, .84f, .45f));
+            // Five primary destinations now fill the full height of the left column so
+            // touch targets are substantially larger and zero space is wasted above PLAY.
+            const float navTop = 28f;
+            const float navHeight = 82f;
+            const float navGap = 12f;
+            const float navRailHeight = navHeight * 5f + navGap * 4f;
+            FrontEndTheme.Fill(new Rect(Left, navTop, 1f, navRailHeight), new Color(.66f, .75f, .84f, .45f));
             int[] homeNavigation = HomeNavigation;
-            const float navTop = 176f;
-            const float navHeight = 58f;
-            const float navGap = 10f;
             for (int row = 0; row < homeNavigation.Length; row++)
             {
                 int i = homeNavigation[row];
@@ -456,7 +457,7 @@ namespace Alterverse.UI
             // The product message sits beside navigation, while the selected hero remains
             // the visual centrepiece and its caption stays attached to the preview stage.
             float textX = brandX;
-            float textWidth = Mathf.Max(250f, heroX - textX - 70f);
+            float textWidth = Mathf.Clamp(heroX - textX - 70f, 230f, 360f);
             theme.FitLabel(new Rect(textX, 214f, textWidth, 30f),
                 "CHOOSE. DEPLOY. CONQUER.", homeSubtitle);
             theme.Label(new Rect(textX, 252f, textWidth, 84f),
@@ -470,24 +471,27 @@ namespace Alterverse.UI
             SyncHomeBannerBlockState();
             const float blockerW = 176f;
             const float blockerGap = 8f;
-            float footerWidth = ContentWidth * .66f;
-            if (HomeAdvertisingActive)
-                footerWidth = Mathf.Min(footerWidth,
-                    HomeBannerMenuRect.x - blockerW - blockerGap - Left - 14f);
-            float cardWidth = Mathf.Min(232f, (footerWidth - 24f) / 3f);
-            DrawHomeCard(new Rect(Left, 542f, cardWidth, 126f),
+            float footerWidth = HomeAdvertisingActive
+                ? Mathf.Max(420f, HomeBannerMenuRect.x - blockerW - blockerGap - Left - 12f)
+                : Mathf.Min(ContentWidth * .68f, HomeNewsRect.x - Left - 16f);
+            float cardWidth = Mathf.Clamp((footerWidth - 24f) / 3f, 160f, 310f);
+            const float cardTop = 504f;
+            const float cardHeight = 146f;
+            const float bottomBtnTop = 658f;
+            const float bottomBtnHeight = 58f;
+            DrawHomeCard(new Rect(Left, cardTop, cardWidth, cardHeight),
                 "01  /  DEPLOYMENT", "ENTER THE FRONT", Page.Play);
-            DrawHomeCard(new Rect(Left + cardWidth + 12f, 542f, cardWidth, 126f),
+            DrawHomeCard(new Rect(Left + cardWidth + 12f, cardTop, cardWidth, cardHeight),
                 "02  /  SEASON REWARDS", "BATTLE PASS", Page.BattlePass);
-            DrawHomeCard(new Rect(Left + (cardWidth + 12f) * 2f, 542f, cardWidth, 126f),
+            DrawHomeCard(new Rect(Left + (cardWidth + 12f) * 2f, cardTop, cardWidth, cardHeight),
                 "03  /  DAILY OBJECTIVES", "MISSIONS", Page.Quests);
-            if (theme.Navigation(new Rect(Left, 672f, cardWidth, 44f),
+            if (theme.Navigation(new Rect(Left, bottomBtnTop, cardWidth, bottomBtnHeight),
                 GameLanguage.Text("RANKING"), NavigationIcon(Page.Leaderboard)))
                 SetPage(Page.Leaderboard);
-            if (theme.Navigation(new Rect(Left + cardWidth + 12f, 672f, cardWidth, 44f),
+            if (theme.Navigation(new Rect(Left + cardWidth + 12f, bottomBtnTop, cardWidth, bottomBtnHeight),
                 GameLanguage.Text("SETTINGS"), NavigationIcon(Page.Settings)))
                 SetPage(Page.Settings);
-            if (theme.Navigation(new Rect(Left + (cardWidth + 12f) * 2f, 672f, cardWidth, 44f),
+            if (theme.Navigation(new Rect(Left + (cardWidth + 12f) * 2f, bottomBtnTop, cardWidth, bottomBtnHeight),
                 GameLanguage.Text("CLANS"), NavigationIcon(Page.Clans)))
                 SetPage(Page.Clans);
             DrawHomeNews();

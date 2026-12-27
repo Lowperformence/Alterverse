@@ -511,13 +511,21 @@ namespace Alterverse.UI
         public bool Navigation(Rect rect,string text,int icon,bool primary=false,bool selected=false)
         {
             bool clicked=Action(rect,"",primary,selected);
-            float iconSize=Mathf.Min(32f,rect.height-8f);
-            FrontEndNavigation.DrawIcon(new Rect(rect.x+12,rect.center.y-iconSize*.5f,iconSize,iconSize),icon,Color.white);
+            bool tall=rect.height>=70f;
+            bool medium=rect.height>=54f;
+            float iconSize=tall?44f:medium?Mathf.Min(36f,rect.height-14f):Mathf.Min(32f,rect.height-8f);
+            float iconX=rect.x+(tall?18f:12f);
+            FrontEndNavigation.DrawIcon(new Rect(iconX,rect.center.y-iconSize*.5f,iconSize,iconSize),icon,Color.white);
             TextAnchor previousAlignment=Button.alignment;
+            int previousFontSize=Button.fontSize;
             Button.alignment=TextAnchor.MiddleLeft;
-            FitLabel(new Rect(rect.x+57,rect.y,rect.width-74,rect.height),text,Button);
+            if(tall)Button.fontSize=Mathf.Max(previousFontSize,24);
+            else if(medium)Button.fontSize=Mathf.Max(previousFontSize,21);
+            float textX=iconX+iconSize+(tall?16f:13f);
+            FitLabel(new Rect(textX,rect.y,Mathf.Max(20f,rect.xMax-textX-14f),rect.height),text,Button);
+            Button.fontSize=previousFontSize;
             Button.alignment=previousAlignment;
-            if(primary||selected)Fill(new Rect(rect.x+1,rect.y+9,2,rect.height-18),Accent);
+            if(primary||selected)Fill(new Rect(rect.x+1,rect.y+9,tall?3f:2f,rect.height-18),Accent);
             return clicked;
         }
 

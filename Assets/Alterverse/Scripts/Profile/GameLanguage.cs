@@ -101,7 +101,9 @@ namespace Alterverse.Profile
                     ["JOIN LOBBY"] = "LOBBY BEITRETEN",
                     ["FIND MATCH"] = "MATCH SUCHEN",
                     ["ALL 4v4 MATCHES"] = "ALLE 4v4 MATCHES",
-                    ["Collect snowmen for bonus shards."] = "Sammle Schneemänner für Bonus-Shards.",
+                    ["SHARD EVENT"] = "SHARD-EVENT",
+                    ["Shard Drop"] = "Shard-Drop",
+                    ["Collect shards on the map."] = "Sammle Shards auf der Karte.",
                     ["Choose an app to share the invitation."] = "Wähle eine App zum Teilen der Einladung.",
                     ["Invitation copied. Paste it into WhatsApp or another app."] = "Einladung kopiert. Füge sie in WhatsApp oder einer anderen App ein.",
 
