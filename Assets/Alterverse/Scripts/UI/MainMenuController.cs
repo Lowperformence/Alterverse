@@ -405,7 +405,7 @@ namespace Alterverse.UI
             // Move the game wordmark away from the navigation rail and give it a clear
             // dedicated brand area on the upper-right half of the home screen.
             homeLogo ??= new GUIStyle(theme.Title) { fontSize = 62, fontStyle = FontStyle.Normal };
-            float brandWidth = Mathf.Min(620f, ContentWidth * .49f);
+            float brandWidth = Mathf.Min(390f, ContentWidth * .34f);
             theme.FitLabel(new Rect(brandX, 34f, brandWidth, 76f), "DIMENSIONS", homeLogo);
             if (homeSubtitle == null)
             {
@@ -456,7 +456,7 @@ namespace Alterverse.UI
             // The product message sits beside navigation, while the selected hero remains
             // the visual centrepiece and its caption stays attached to the preview stage.
             float textX = brandX;
-            float textWidth = Mathf.Max(250f, heroX - textX - 28f);
+            float textWidth = Mathf.Max(250f, heroX - textX - 70f);
             theme.FitLabel(new Rect(textX, 214f, textWidth, 30f),
                 "CHOOSE. DEPLOY. CONQUER.", homeSubtitle);
             theme.Label(new Rect(textX, 252f, textWidth, 84f),
