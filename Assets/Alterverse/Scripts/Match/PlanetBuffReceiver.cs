@@ -17,6 +17,10 @@ namespace Alterverse.Match
     public sealed class PlanetBuffReceiver : MonoBehaviour
     {
         private float fluxUntil, guardUntil;
+        private Transform planetBuffRing;
+        private LineRenderer planetBuffRingLine;
+        private Material planetBuffRingMaterial;
+        private const int PlanetRingSegments = 64;
         private MidMatchPerkType selectedPerk;
         private bool networkPerkSynced;
 
@@ -63,6 +67,66 @@ namespace Alterverse.Match
             MidMatchPerkType.MaxHealth => "PASSIVE • +15% MAX HP",
             _ => ""
         };
+
+        private void Update()
+        {
+            // The ring is a cosmetic indicator only. It follows the existing timed
+            // planet buffs and never changes gameplay, targeting, or collision.
+            bool showRing = FluxActive || GuardActive;
+            if (!showRing)
+            {
+                if (planetBuffRing != null) planetBuffRing.gameObject.SetActive(false);
+                return;
+            }
+
+            EnsurePlanetBuffRing();
+            if (planetBuffRing == null || planetBuffRingLine == null) return;
+            if (!planetBuffRing.gameObject.activeSelf) planetBuffRing.gameObject.SetActive(true);
+
+            Collider body = GetComponent<Collider>();
+            float height = body != null ? Mathf.Max(1f, body.bounds.size.y) : 1.8f;
+            float radius = body != null ? Mathf.Clamp(Mathf.Max(body.bounds.extents.x, body.bounds.extents.z) * 1.45f, .62f, 1.25f) : .78f;
+            planetBuffRing.localPosition = new Vector3(0f, height * .48f + Mathf.Sin(Time.time * 2.2f) * .045f, 0f);
+            planetBuffRing.localRotation = Quaternion.Euler(0f, Time.time * 42f, 0f);
+            planetBuffRingLine.startWidth = planetBuffRingLine.endWidth = .045f + Mathf.Sin(Time.time * 3f) * .006f;
+            for (int i = 0; i <= PlanetRingSegments; i++)
+            {
+                float angle = (float)i / PlanetRingSegments * Mathf.PI * 2f;
+                planetBuffRingLine.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+            }
+        }
+
+        private void EnsurePlanetBuffRing()
+        {
+            if (planetBuffRing != null) return;
+            GameObject ringObject = new GameObject("DF_PlanetBuff_RedOrbit");
+            planetBuffRing = ringObject.transform;
+            planetBuffRing.SetParent(transform, false);
+            planetBuffRingLine = ringObject.AddComponent<LineRenderer>();
+            planetBuffRingLine.useWorldSpace = false;
+            planetBuffRingLine.loop = false;
+            planetBuffRingLine.positionCount = PlanetRingSegments + 1;
+            planetBuffRingLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            planetBuffRingLine.receiveShadows = false;
+            planetBuffRingLine.textureMode = LineTextureMode.Stretch;
+            planetBuffRingLine.alignment = LineAlignment.View;
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
+            if (shader != null)
+            {
+                planetBuffRingMaterial = new Material(shader);
+                if (planetBuffRingMaterial.HasProperty("_BaseColor")) planetBuffRingMaterial.SetColor("_BaseColor", new Color(1f, .025f, .035f, 1f));
+                if (planetBuffRingMaterial.HasProperty("_Color")) planetBuffRingMaterial.SetColor("_Color", new Color(1f, .025f, .035f, 1f));
+                planetBuffRingLine.material = planetBuffRingMaterial;
+            }
+            planetBuffRingLine.startColor = planetBuffRingLine.endColor = new Color(1f, .025f, .035f, 1f);
+            planetBuffRingLine.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (planetBuffRing != null) Destroy(planetBuffRing.gameObject);
+            if (planetBuffRingMaterial != null) Destroy(planetBuffRingMaterial);
+        }
 
         public void Apply(PlanetBuffType type, float duration)
         {
