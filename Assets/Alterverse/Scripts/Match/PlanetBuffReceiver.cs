@@ -114,11 +114,34 @@ namespace Alterverse.Match
             if (shader != null)
             {
                 planetBuffRingMaterial = new Material(shader);
-                if (planetBuffRingMaterial.HasProperty("_BaseColor")) planetBuffRingMaterial.SetColor("_BaseColor", new Color(1f, .025f, .035f, 1f));
-                if (planetBuffRingMaterial.HasProperty("_Color")) planetBuffRingMaterial.SetColor("_Color", new Color(1f, .025f, .035f, 1f));
+                Color materialRed = new Color(1f, .025f, .035f, 1f);
+                if (planetBuffRingMaterial.HasProperty("_BaseColor"))
+                    planetBuffRingMaterial.SetColor("_BaseColor", materialRed);
+                if (planetBuffRingMaterial.HasProperty("_Color"))
+                    planetBuffRingMaterial.SetColor("_Color", materialRed);
+
+                // URP Unlit is opaque by default; enable alpha blending so the
+                // LineRenderer's 0.5 vertex alpha is rendered as actual transparency.
+                if (planetBuffRingMaterial.HasProperty("_Surface"))
+                    planetBuffRingMaterial.SetFloat("_Surface", 1f);
+                if (planetBuffRingMaterial.HasProperty("_Blend"))
+                    planetBuffRingMaterial.SetFloat("_Blend", 0f);
+                if (planetBuffRingMaterial.HasProperty("_SrcBlend"))
+                    planetBuffRingMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (planetBuffRingMaterial.HasProperty("_DstBlend"))
+                    planetBuffRingMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (planetBuffRingMaterial.HasProperty("_ZWrite"))
+                    planetBuffRingMaterial.SetFloat("_ZWrite", 0f);
+                planetBuffRingMaterial.SetOverrideTag("RenderType", "Transparent");
+                planetBuffRingMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                planetBuffRingMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                planetBuffRingMaterial.DisableKeyword("_ALPHATEST_ON");
                 planetBuffRingLine.material = planetBuffRingMaterial;
             }
-            planetBuffRingLine.startColor = planetBuffRingLine.endColor = new Color(1f, .025f, .035f, 1f);
+            // Half alpha on the line keeps the ring clearly red while letting the
+            // character and battlefield show through it.
+            Color halfTransparentRed = new Color(1f, .025f, .035f, .5f);
+            planetBuffRingLine.startColor = planetBuffRingLine.endColor = halfTransparentRed;
             planetBuffRingLine.gameObject.SetActive(false);
         }
 
